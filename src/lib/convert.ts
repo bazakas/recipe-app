@@ -80,11 +80,11 @@ const ALIASES: Record<string, string | null> = {
   "apple butter": null,
   "cocoa powder": "Cocoa (unsweetened)",
   "cacao powder": "Cocoa (unsweetened)",
-  oats: "Oats (King Arthur Rolled)",
-  "rolled oats": "Oats (King Arthur Rolled)",
-  "old-fashioned oats": "Oats (old-fashioned or quick-cooking)",
-  "quick oats": "Oats (old-fashioned or quick-cooking)",
-  "quick-cooking oats": "Oats (old-fashioned or quick-cooking)",
+  // Rolled and old-fashioned oats are the same thing; the chart's "Rolled" entry
+  // is King Arthur's own product.
+  oats: "Oats (old-fashioned or quick-cooking)",
+  "rolled oats": "Oats (old-fashioned or quick-cooking)",
+  "king arthur rolled oats": "Oats (King Arthur Rolled)",
   rice: "Rice (long grain, dry)",
   "cauliflower rice": null,
   breadcrumbs: "Breadcrumbs (dried)",
