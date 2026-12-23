@@ -11,118 +11,235 @@ export type WeightSource = {
   gramsPerCup: number | null;
 };
 
-// Descriptor words to drop when matching an ingredient name to the chart.
-const DESCRIPTORS = new Set([
-  "fresh",
-  "large",
-  "small",
-  "medium",
-  "packed",
-  "sifted",
-  "chopped",
-  "minced",
-  "diced",
-  "sliced",
-  "ground",
-  "melted",
-  "softened",
-  "cold",
-  "warm",
-  "room",
-  "temperature",
-  "finely",
-  "freshly",
-  "roughly",
-  "thinly",
-  "lightly",
-  "unsalted",
-  "salted",
-  "granulated",
-  "fine",
-  "coarse",
-  "whole",
-  "raw",
-  "cooked",
-  "dried",
-  "toasted",
-  "shredded",
-  "grated",
-  "beaten",
-  "divided",
-  "plus",
-  "more",
-  "optional",
-  "to",
-  "taste",
-  "for",
-  "of",
-  "the",
-  "a",
-  "an",
-]);
+// Words that don't change what an ingredient weighs enough to matter, so they're
+// ignored when matching names. Forms that do matter (dried, cooked, powdered…)
+// are deliberately not here; see FORMS.
+const NOISE = new Set(
+  (
+    "a an and of the to taste optional divided packed firmly loosely lightly sifted " +
+    "unsifted finely freshly roughly coarsely thinly fine coarse fresh large small " +
+    "medium extra chopped minced diced sliced cubed crushed shredded grated melted " +
+    "softened chilled cold warm hot lukewarm boiling room temperature unsalted salted " +
+    "toasted roasted raw beaten drained rinsed peeled organic good quality ripe"
+  ).split(" "),
+);
 
-/** Lowercase, strip parentheticals/punctuation, drop descriptor words. */
-export function normalizeName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, " ") // remove parentheticals
-    .replace(/[^a-z\s-]/g, " ") // drop digits/punctuation
-    .split(/\s+/)
-    .filter((w) => w && !DESCRIPTORS.has(w))
-    .join(" ")
-    .trim();
+// Forms with a very different density from the plain ingredient. An ingredient
+// only matches a chart entry in the same form: "milk" is never dried milk.
+const FORMS = new Set(
+  "dried powder powdered evaporated condensed cooked candied crystallized popped ground".split(" "),
+);
+
+// Everyday names for ingredients the chart lists under a different name. A null
+// target means the chart has nothing suitable even though the name looks close.
+const ALIASES: Record<string, string | null> = {
+  "ap flour": "All-Purpose Flour",
+  "plain flour": "All-Purpose Flour",
+  "white flour": "All-Purpose Flour",
+  "unbleached flour": "All-Purpose Flour",
+  "whole wheat flour": "Whole Wheat Flour (Premium 100%)",
+  "gluten free flour": "Gluten-Free Measure for Measure Flour",
+  "rye flour": "Medium Rye Flour",
+  "cake flour": "Unbleached Cake Flour",
+  "tapioca flour": "Tapioca starch or flour",
+  "tapioca starch": "Tapioca starch or flour",
+  "ground almonds": "Almond meal",
+  "powdered sugar": "Confectioners' sugar (unsifted)",
+  "icing sugar": "Confectioners' sugar (unsifted)",
+  "caster sugar": "Baker's Special Sugar (superfine sugar, castor sugar)",
+  "castor sugar": "Baker's Special Sugar (superfine sugar, castor sugar)",
+  "superfine sugar": "Baker's Special Sugar (superfine sugar, castor sugar)",
+  salt: "Salt (table)",
+  "kosher salt": "Salt (Kosher, Diamond Crystal)",
+  "flaky salt": null,
+  "flaky sea salt": null,
+  milk: "Milk (fresh)",
+  "evaporated milk": "Milk (evaporated)",
+  "condensed milk": "Sweetened condensed milk",
+  "milk powder": "Dried nonfat milk (powdered)",
+  "powdered milk": "Dried nonfat milk (powdered)",
+  "dry milk": "Dried nonfat milk (powdered)",
+  "heavy cream": "Cream (heavy cream, light cream, or half & half)",
+  "whipping cream": "Cream (heavy cream, light cream, or half & half)",
+  "half half": "Cream (heavy cream, light cream, or half & half)",
+  "ice cream": null,
+  "whipped cream": null,
+  cheese: null, // only the named cheeses below
+  "cheddar cheese": "Cheese (grated cheddar, jack, mozzarella, or Swiss)",
+  cheddar: "Cheese (grated cheddar, jack, mozzarella, or Swiss)",
+  "mozzarella cheese": "Cheese (grated cheddar, jack, mozzarella, or Swiss)",
+  mozzarella: "Cheese (grated cheddar, jack, mozzarella, or Swiss)",
+  "jack cheese": "Cheese (grated cheddar, jack, mozzarella, or Swiss)",
+  "swiss cheese": "Cheese (grated cheddar, jack, mozzarella, or Swiss)",
+  "parmesan cheese": "Cheese (grated Parmesan)",
+  parmesan: "Cheese (grated Parmesan)",
+  "feta cheese": "Cheese (Feta)",
+  feta: "Cheese (Feta)",
+  "ricotta cheese": "Cheese (Ricotta)",
+  ricotta: "Cheese (Ricotta)",
+  mascarpone: "Mascarpone cheese",
+  "apple butter": null,
+  "cocoa powder": "Cocoa (unsweetened)",
+  "cacao powder": "Cocoa (unsweetened)",
+  "rolled oats": "Oats (old-fashioned or quick-cooking)",
+  oats: "Oats (old-fashioned or quick-cooking)",
+  rice: "Rice (long grain, dry)",
+  "cauliflower rice": null,
+  breadcrumbs: "Breadcrumbs (dried)",
+  "bread crumbs": "Breadcrumbs (dried)",
+  "panko breadcrumbs": "Breadcrumbs (Japanese Panko)",
+  "panko bread crumbs": "Breadcrumbs (Japanese Panko)",
+  panko: "Breadcrumbs (Japanese Panko)",
+  "graham cracker crumbs":
+    "Graham cracker crumbs (store-bought or crushed from whole)",
+  "neutral oil": "Vegetable oil",
+  "canola oil": "Vegetable oil",
+  "sunflower oil": "Vegetable oil",
+  "sesame oil": "Vegetable oil",
+  "avocado oil": "Vegetable oil",
+  "grapeseed oil": "Vegetable oil",
+  "peanut oil": "Vegetable oil",
+  shortening: "Vegetable shortening",
+  "corn starch": "Cornstarch",
+  "lime juice": "Key Lime Juice",
+  vanilla: "Vanilla Extract",
+  pumpkin: "Pumpkin purée",
+  "green onions": "Scallions (sliced)",
+  blueberries: "Berries (frozen)",
+  blackberries: "Berries (frozen)",
+  "shredded carrots": "Carrots (grated)",
+  "grated carrots": "Carrots (grated)",
+  "pecan halves": "Pecans (whole)",
+  "walnut halves": "Walnuts (whole)",
+  pistachios: "Pistachio nuts (shelled)",
+  jam: "Jam or preserves",
+  preserves: "Jam or preserves",
+  tahini: "Tahini paste",
+};
+
+// Names too generic to match as the tail of a longer one: "flour" alone means
+// all-purpose, but "cassava flour" is something else.
+const EXACT_ALIASES: Record<string, string> = {
+  flour: "All-Purpose Flour",
+  cream: "Cream (heavy cream, light cream, or half & half)",
+};
+
+function singular(word: string): string {
+  if (/ies$/.test(word) && word.length > 4) return word.slice(0, -3) + "y";
+  if (/oes$/.test(word)) return word.slice(0, -2);
+  if (/[^su]s$/.test(word)) return word.slice(0, -1);
+  return word;
 }
 
-function tokens(s: string): string[] {
-  return s.split(/\s+/).filter(Boolean);
+/** Lowercase singular words, without accents, punctuation or parentheticals. */
+function words(text: string): string[] {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f'’]/g, "")
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .split(/[^a-z]+/)
+    .filter(Boolean)
+    .map(singular);
+}
+
+const withoutNoise = (ws: string[]) => ws.filter((w) => !NOISE.has(w));
+
+/** The words of an ingredient name that identify it, for matching. */
+export function normalizeName(name: string): string {
+  // Ignore trailing asides: "butter, melted", "flour for dusting".
+  const main = name.replace(/\([^)]*\)/g, " ").split(/[,;]|\s(?:for|plus|or|at|such as)\s/i)[0];
+  return withoutNoise(words(main)).join(" ");
 }
 
 export type WeightMatch = {
   source: WeightSource;
   score: number; // 0..1 confidence
+  /** How many words of the name were matched; more means a closer match. */
+  specificity: number;
+};
+
+type Candidate = {
+  source: WeightSource | null;
+  key: string[]; // words that must end the ingredient name
+  qualifiers: Set<string>; // tie-breakers from the rest of the chart name
+  forms: Set<string>;
+  exactOnly: boolean;
 };
 
 /**
- * Build a reusable matcher over a chart. Returns the best matching chart entry
- * for an ingredient name, or null if nothing clears the confidence threshold.
+ * Build a reusable matcher over a chart. An entry matches when its name is the
+ * whole ingredient name or the end of it, since the last words say what the
+ * thing is: "bread flour" is a flour, but "rice vinegar" isn't rice.
+ *
+ * Pass `custom` for weights the user named themselves, which skip the aliases.
  */
-export function buildWeightMatcher(sources: WeightSource[]) {
-  const prepared = sources
-    .filter((s) => s.gramsPerCup != null)
-    .map((s) => ({
-      source: s,
-      norm: normalizeName(s.name),
-      toks: new Set(tokens(normalizeName(s.name))),
-    }));
+export function buildWeightMatcher(
+  sources: WeightSource[],
+  { custom = false }: { custom?: boolean } = {},
+) {
+  const usable = sources.filter((s) => s.gramsPerCup != null);
+  const candidates: Candidate[] = [];
+
+  const formsIn = (ws: Iterable<string>) => new Set([...ws].filter((w) => FORMS.has(w)));
+
+  for (const source of usable) {
+    const all = words(source.name.replace(/[()]/g, " "));
+    // "Almonds, whole (unblanched)" is almonds; "A / B" lists two names.
+    for (const base of source.name.replace(/\(.*$/, "").split(/[;,].*$|\s\/\s/)) {
+      const key = withoutNoise(words(base));
+      if (!key.length) continue;
+      const qualifiers = new Set(all.filter((w) => !key.includes(w)));
+      candidates.push({ source, key, qualifiers, forms: formsIn(all), exactOnly: false });
+    }
+  }
+
+  if (!custom) {
+    const byName = new Map(usable.map((s) => [s.name, s]));
+    const addAlias = (name: string, target: string | null, exactOnly: boolean) => {
+      const source = target == null ? null : byName.get(target);
+      if (source === undefined) return; // this chart doesn't have the entry
+      const key = withoutNoise(words(name));
+      // The alias already says which form it means.
+      const alias = { source, key, qualifiers: new Set<string>(), forms: formsIn(key), exactOnly };
+      candidates.unshift(alias);
+    };
+    for (const [name, target] of Object.entries(ALIASES)) addAlias(name, target, false);
+    for (const [name, target] of Object.entries(EXACT_ALIASES)) addAlias(name, target, true);
+  }
 
   return function match(rawName: string): WeightMatch | null {
-    const norm = normalizeName(rawName);
-    if (!norm) return null;
-    const ingToks = new Set(tokens(norm));
+    const name = normalizeName(rawName).split(" ").filter(Boolean);
+    if (!name.length) return null;
+    const described = new Set(words(rawName));
+    const nameForms = formsIn(name);
 
-    let best: WeightMatch | null = null;
-    for (const p of prepared) {
-      if (!p.norm) continue;
-      let score = 0;
-      if (p.norm === norm) {
-        score = 1;
-      } else if (norm.includes(p.norm) || p.norm.includes(norm)) {
-        // One name contains the other (e.g. "flour" in "bread flour").
-        score = 0.85;
-      } else {
-        // Token overlap (Jaccard).
-        let inter = 0;
-        for (const t of ingToks) if (p.toks.has(t)) inter++;
-        const union = new Set([...ingToks, ...p.toks]).size;
-        score = union ? inter / union : 0;
-      }
-      if (!best || score > best.score) best = { source: p.source, score };
+    let best: { candidate: Candidate; rank: number[] } | null = null;
+    for (const c of candidates) {
+      if (c.key.length > name.length) continue;
+      if (c.exactOnly && c.key.length !== name.length) continue;
+      const tail = name.slice(-c.key.length);
+      if (!c.key.every((w, i) => w === tail[i])) continue;
+      // Forms must agree, except that a user's own "cinnamon" covers "ground
+      // cinnamon" too.
+      if ([...c.forms].some((f) => !described.has(f))) continue;
+      if ([...nameForms].some((f) => !c.forms.has(f) && !(custom && f === "ground"))) continue;
+
+      const shared = [...c.qualifiers].filter((q) => described.has(q)).length;
+      // Longest name first, then most shared qualifiers, then fewest unshared.
+      const rank = [c.key.length, shared, shared - c.qualifiers.size];
+      if (!best || compareRanks(rank, best.rank) > 0) best = { candidate: c, rank };
     }
 
-    // Require reasonable confidence to avoid nonsense matches.
-    if (!best || best.score < 0.5) return null;
-    return best;
+    if (!best?.candidate.source) return null;
+    const { source, key } = best.candidate;
+    return { source, score: key.length === name.length ? 1 : 0.85, specificity: key.length };
   };
+}
+
+function compareRanks(a: number[], b: number[]): number {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
 }
 
 /**

@@ -7,12 +7,17 @@ import {
   roundGrams,
   type WeightSource,
 } from "@/lib/convert";
+import chart from "../../prisma/seed-data/weight-chart.json";
 
 describe("normalizeName", () => {
-  it("lowercases, strips parentheticals and descriptors", () => {
+  it("keeps the identifying words, singular and without descriptors", () => {
     expect(normalizeName("Sugar (granulated white)")).toBe("sugar");
     expect(normalizeName("finely grated Parmesan cheese")).toBe("parmesan cheese");
-    expect(normalizeName("chopped walnuts")).toBe("walnuts");
+    expect(normalizeName("chopped walnuts")).toBe("walnut");
+    expect(normalizeName("butter at room temperature")).toBe("butter");
+  });
+  it("keeps forms that change the weight", () => {
+    expect(normalizeName("dried cranberries")).toBe("dried cranberry");
   });
 });
 
@@ -39,6 +44,67 @@ describe("buildWeightMatcher", () => {
   });
   it("ignores chart rows without a grams-per-cup value", () => {
     expect(match("no weight ingredient")).toBeNull();
+  });
+});
+
+describe("matching the real King Arthur chart", () => {
+  const match = buildWeightMatcher(chart);
+  const grams = (name: string) => match(name)?.source.gramsPerCup ?? null;
+
+  it.each([
+    ["milk", 227],
+    ["whole milk", 227],
+    ["nonfat dry milk", 112],
+    ["evaporated milk", 226],
+    ["powdered sugar", 113],
+    ["confectioner's sugar", 113],
+    ["dark brown sugar", 213],
+    ["flour", 120],
+    ["white whole wheat flour", 113],
+    ["cake flour", 120],
+    ["salt", 288],
+    ["kosher salt", 128],
+    ["heavy whipping cream", 227],
+    ["shredded cheddar cheese", 113],
+    ["grated parmesan", 100],
+    ["old-fashioned oats", 89],
+    ["dried cranberries", 114],
+    ["cranberries", 99],
+    ["cooked quinoa", 184],
+    ["unsweetened shredded coconut", 53],
+  ])("%s is %d g per cup", (name, expected) => {
+    expect(grams(name)).toBe(expected);
+  });
+
+  it.each([
+    "rice vinegar",
+    "cooked rice",
+    "ground cinnamon",
+    "ground ginger",
+    "garlic powder",
+    "cassava flour",
+    "goat cheese",
+    "ice cream",
+    "tomato sauce",
+    "egg whites",
+  ])("doesn't guess at %s", (name) => {
+    expect(match(name)).toBeNull();
+  });
+
+  it("doesn't depend on chart order", () => {
+    const reversed = buildWeightMatcher([...chart].reverse());
+    expect(reversed("milk")?.source.name).toBe("Milk (fresh)");
+    expect(reversed("powdered sugar")?.source.gramsPerCup).toBe(113);
+  });
+});
+
+describe("custom weights", () => {
+  const match = buildWeightMatcher([{ name: "cinnamon", gramsPerCup: 125 }], { custom: true });
+  it("covers the ground form of the user's ingredient", () => {
+    expect(match("ground cinnamon")?.source.gramsPerCup).toBe(125);
+  });
+  it("doesn't apply to unrelated ingredients", () => {
+    expect(match("cinnamon rolls")).toBeNull();
   });
 });
 
