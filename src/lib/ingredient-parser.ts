@@ -45,17 +45,17 @@ export type Substitute<T> = {
 // A number token: "1 1/2" or "1 and 1/2" (mixed), "1/2" (fraction), or
 // "1"/"1.5" (decimal). Ordered so the mixed and fraction forms match before
 // the bare integer. The optional "and"/"&" covers "1 and 1/2 cups".
-const NUMBER =
+export const NUMBER =
   "\\d+\\s+(?:(?:and|&)\\s+)?\\d+/\\d+|\\d+/\\d+|\\d{1,3}(?:,\\d{3})+(?!\\d)|\\d+(?:\\.\\d+)?";
 // Range separators: "-", "–", "to".
-const RANGE = "\\s*(?:-|–|—|to)\\s*";
+export const RANGE = "\\s*(?:-|–|—|to)\\s*";
 
 const LEADING_QTY_RE = new RegExp(
   `^\\s*(${NUMBER})(?:${RANGE}(${NUMBER}))?\\s*`,
 );
 
 // Longest-first alternation of all known unit spellings.
-const UNIT_ALT = UNIT_TOKENS.map((u) => u.replace(/[.]/g, "\\.")).join("|");
+export const UNIT_ALT = UNIT_TOKENS.map((u) => u.replace(/[.]/g, "\\.")).join("|");
 const LEADING_UNIT_RE = new RegExp(`^(${UNIT_ALT})\\b\\.?\\s*`, "i");
 
 const MEASURE = `(${NUMBER})(?:${RANGE}(${NUMBER}))?\\s*-?\\s*(${UNIT_ALT})\\b\\.?`;

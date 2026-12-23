@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUserId, getBookRole, type Role } from "@/lib/authz";
 import { withWeights } from "@/lib/recipe-conversion";
 import { parseIngredient } from "@/lib/ingredient-parser";
+import { splitIngredientLine } from "@/lib/ingredient-split";
 
 /** All books the current user belongs to, with their role and recipe counts. */
 export async function getUserBooks() {
@@ -93,11 +94,15 @@ export async function getRecipeForUser(recipeId: string) {
 
   // Parse from the original text rather than the stored columns, so recipes
   // saved before a parser improvement benefit from it too.
+  // One line can list several ingredients, so it may become several rows.
+  const lines = recipe.ingredients.flatMap((ing) =>
+    splitIngredientLine(ing.raw).map((text, i) => ({ id: `${ing.id}-${i}`, text })),
+  );
   const converted = await withWeights(
     userId,
-    recipe.ingredients.map((i) => parseIngredient(i.raw)),
+    lines.map((l) => parseIngredient(l.text)),
   );
-  const ingredients = recipe.ingredients.map((ing, i) => ({ id: ing.id, ...converted[i] }));
+  const ingredients = lines.map((l, i) => ({ id: l.id, ...converted[i] }));
 
   return {
     id: recipe.id,
@@ -117,6 +122,8 @@ export async function getRecipeForUser(recipeId: string) {
     book: recipe.book,
     role,
     ingredients,
+    // The lines as entered, for editing; `ingredients` may split them up.
+    ingredientLines: recipe.ingredients.map((i) => i.raw),
   };
 }
 
