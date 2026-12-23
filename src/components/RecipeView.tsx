@@ -7,6 +7,7 @@ import { formatQuantity } from "@/lib/quantity";
 import {
   detectMode,
   formatAmount,
+  formatSubstitute,
   needsWeight,
   type DisplayIngredient,
   type UnitMode,
@@ -14,7 +15,7 @@ import {
 import { deleteRecipe, addCustomWeight } from "@/lib/actions";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
-type Ingredient = DisplayIngredient & { id: string; note: string | null };
+type Ingredient = DisplayIngredient & { id: string };
 type Recipe = {
   id: string;
   title: string;
@@ -292,6 +293,7 @@ function IngredientRow({
     () => formatAmount(ing, factor, unitMode),
     [ing, factor, unitMode],
   );
+  const substitute = formatSubstitute(ing, factor, unitMode);
   const showSetWeight = needsWeight(ing, unitMode);
 
   return (
@@ -302,6 +304,7 @@ function IngredientRow({
       <span className="text-[15px]">
         {ing.name ?? ing.raw}
         {ing.note && <span className="text-muted">, {ing.note}</span>}
+        {substitute && ` ${substitute}`}
         {showSetWeight &&
           (adding ? (
             <SetWeightForm

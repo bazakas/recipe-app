@@ -39,7 +39,8 @@ tell me the URL and I'll push. (Or I can walk you through `git push`.)
    | `AUTH_GOOGLE_SECRET` | your Google OAuth client secret |
 
    (`AUTH_URL` is auto-detected on Vercel thanks to `trustHost`.)
-4. Click **Deploy**. The build runs `prisma migrate deploy && next build`.
+4. Click **Deploy**. The build runs `prisma migrate deploy` (production
+   only, so preview builds never touch a database) and then `next build`.
 
 ## 4. Point Google OAuth at the live URL — [you]
 

@@ -56,6 +56,7 @@ describe("matching the real King Arthur chart", () => {
     ["whole milk", 227],
     ["nonfat dry milk", 112],
     ["evaporated milk", 226],
+    ["milk or 1/2 cup condensed milk", 227],
     ["powdered sugar", 113],
     ["confectioner's sugar", 113],
     ["dark brown sugar", 213],

@@ -179,3 +179,45 @@ describe("parseIngredient: the recipe's own equivalents", () => {
     expect(parseIngredient("1 (14.5 oz) can tomatoes").name).toBe("(14.5 oz) can tomatoes");
   });
 });
+
+describe("parseIngredient: substitutes", () => {
+  it("separates a substitute from the ingredient", () => {
+    const p = parseIngredient("1 12 oz can of evaporated milk (or 1.5 cups whole milk)");
+    expect(p).toMatchObject({ quantity: 1, unit: null, name: "12 oz can of evaporated milk" });
+    expect(p.substitute).toMatchObject({
+      lead: "or",
+      parenthesized: true,
+      ingredient: { quantity: 1.5, unit: "cup", name: "whole milk" },
+    });
+  });
+  it("keeps the note that follows", () => {
+    expect(parseIngredient("1 cup buttermilk (or 1 cup 2% milk), at room temperature")).toMatchObject({
+      name: "buttermilk",
+      note: "at room temperature",
+      substitute: { ingredient: { name: "2% milk" } },
+    });
+  });
+  it.each([
+    "1 pie crust (or 9-inch tart shell)",
+    "1 cup cream (or 14 oz can coconut milk)",
+    "1 cup buttermilk (or 1 cup milk plus 1 tablespoon vinegar and 2 lemons)",
+    "1 cup butter or margarine",
+    "1 cup or 2 tablespoons sugar",
+  ])("leaves %s as written", (raw) => {
+    const p = parseIngredient(raw);
+    expect(p.substitute).toBeNull();
+    expect(raw).toContain(p.name);
+  });
+  it("treats another measure of the same thing as an equivalent", () => {
+    expect(parseIngredient("2 cups flour or 250 g")).toMatchObject({
+      name: "flour",
+      substitute: null,
+      alternates: [{ quantity: 250, unit: "gram" }],
+    });
+    expect(parseIngredient("1 cup (or 125 g) flour")).toMatchObject({
+      name: "flour",
+      substitute: null,
+      alternates: [{ quantity: 125, unit: "gram" }],
+    });
+  });
+});

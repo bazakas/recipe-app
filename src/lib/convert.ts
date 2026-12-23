@@ -241,7 +241,8 @@ export function buildWeightMatcher(
   return function match(rawName: string): WeightMatch | null {
     const name = normalizeName(rawName).split(" ").filter(Boolean);
     if (!name.length) return null;
-    const described = new Set(words(rawName));
+    // Only this ingredient's own words: "milk or evaporated milk" is milk.
+    const described = new Set(words(rawName.split(/\s(?:or|plus|for)\s/i)[0]));
     const nameForms = formsIn(name);
 
     const salt = custom ? undefined : saltEntry(rawName);
