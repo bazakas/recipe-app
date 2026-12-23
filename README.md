@@ -13,6 +13,7 @@ weight chart.
   revocable share link; everyone shares the same recipes. Owners can make other
   members owners too, and leave once someone else is one. Roles are `owner` and
   `member` today (a read-only `viewer` role can be added with no migration).
+- **Search** — find recipes by title, ingredient or note, in one book or all of them.
 - **Scaling** — pick a multiplier (½× … 3×) or step servings up/down; all
   amounts recompute live and render as clean fractions (¾, 1 ½).
 - **Amounts under each step** — every step lists how much of each ingredient it

@@ -3,6 +3,7 @@ import { requireUserId, getBookRole, type Role } from "@/lib/authz";
 import { withWeights } from "@/lib/recipe-conversion";
 import { parseIngredient } from "@/lib/ingredient-parser";
 import { splitIngredientLine } from "@/lib/ingredient-split";
+import { searchRecipes } from "@/lib/library-search";
 
 /** All books the current user belongs to, with their role and recipe counts. */
 export async function getUserBooks() {
@@ -42,8 +43,39 @@ export async function getUserBooks() {
   }));
 }
 
-/** A book plus its recipes (cards), or null if the user can't access it. */
-export async function getBookWithRecipes(bookId: string) {
+const byTitle = (a: { title: string }, b: { title: string }) =>
+  a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true });
+
+/** Recipes matching a search, across every book the user belongs to. */
+export async function searchAllBooks(query: string) {
+  const userId = await requireUserId();
+  const recipes = await prisma.recipe.findMany({
+    where: { book: { memberships: { some: { userId } } } },
+    select: {
+      id: true,
+      title: true,
+      imageUrl: true,
+      notes: true,
+      ingredients: { select: { raw: true } },
+      book: { select: { name: true } },
+    },
+  });
+  const searchable = recipes
+    .map((r) => ({ ...r, ingredients: r.ingredients.map((i) => i.raw) }))
+    .sort(byTitle);
+  return searchRecipes(searchable, query).map(({ id, title, imageUrl, book }) => ({
+    id,
+    title,
+    imageUrl,
+    book,
+  }));
+}
+
+/**
+ * A book plus its recipes (cards), or null if the user can't access it. With a
+ * query, only the recipes that match it.
+ */
+export async function getBookWithRecipes(bookId: string, query = "") {
   const userId = await requireUserId();
   const role = await getBookRole(userId, bookId);
   if (!role) return null;
@@ -61,7 +93,8 @@ export async function getBookWithRecipes(bookId: string) {
           totalTime: true,
           servingsText: true,
           sourceUrl: true,
-          _count: { select: { ingredients: true } },
+          notes: true,
+          ingredients: { select: { raw: true } },
         },
       },
     },
@@ -70,10 +103,19 @@ export async function getBookWithRecipes(bookId: string) {
 
   // Alphabetical by title, case-insensitive (localeCompare is reliable across
   // SQLite/Postgres, unlike a DB-level ORDER BY on SQLite which is case-sensitive).
-  const recipes = [...book.recipes].sort((a, b) =>
-    a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }),
-  );
-  return { ...book, recipes, role };
+  const all = book.recipes
+    .map((r) => ({ ...r, ingredients: r.ingredients.map((i) => i.raw) }))
+    .sort(byTitle);
+  // Only what the cards show; the rest was for searching.
+  const recipes = searchRecipes(all, query).map((r) => ({
+    id: r.id,
+    title: r.title,
+    imageUrl: r.imageUrl,
+    totalTime: r.totalTime,
+    servingsText: r.servingsText,
+    ingredientCount: r.ingredients.length,
+  }));
+  return { id: book.id, name: book.name, recipes, recipeCount: all.length, role };
 }
 
 /** A single recipe with ingredients annotated with grams-per-cup, or null. */
