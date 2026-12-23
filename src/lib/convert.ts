@@ -27,7 +27,10 @@ const NOISE = new Set(
 // Forms with a very different density from the plain ingredient. An ingredient
 // only matches a chart entry in the same form: "milk" is never dried milk.
 const FORMS = new Set(
-  "dried powder powdered evaporated condensed cooked candied crystallized popped ground".split(" "),
+  (
+    "dried powder powdered evaporated condensed cooked candied crystallized popped " +
+    "ground flaky"
+  ).split(" "),
 );
 
 // Everyday names for ingredients the chart lists under a different name. A null
@@ -120,10 +123,9 @@ const EXACT_ALIASES: Record<string, string> = {
   cream: "Cream (heavy cream, light cream, or half & half)",
 };
 
-// Kosher salt weighs less than half as much as table salt. Any kosher salt uses
-// Diamond Crystal, whatever the brand; every other salt uses table salt.
-const KOSHER_SALT = "Salt (Kosher, Diamond Crystal)";
-const REGULAR_SALT = "Salt (table)";
+const TABLE_SALT = "Salt (table)";
+const DIAMOND_KOSHER_SALT = "Salt (Kosher, Diamond Crystal)";
+const MORTON_KOSHER_SALT = "Salt (Kosher, Morton's)";
 
 function singular(word: string): string {
   if (/ies$/.test(word) && word.length > 4) return word.slice(0, -3) + "y";
@@ -151,6 +153,30 @@ export function normalizeName(name: string): string {
   // Ignore trailing asides: "butter, melted", "flour for dusting".
   const main = name.replace(/\([^)]*\)/g, " ").split(/[,;]|\s(?:for|plus|or|at|such as)\s/i)[0];
   return withoutNoise(words(main)).join(" ");
+}
+
+/**
+ * Which chart entry a salt uses. A cup of salt weighs anywhere from 128 to 288 g
+ * depending on the kind, so the kind has to come from the recipe:
+ * - kosher salt is Diamond Crystal unless the recipe names Morton's
+ * - flaky salt isn't on the chart, so it isn't converted (null)
+ * - anything else is table salt
+ * Returns undefined when the ingredient isn't salt.
+ */
+function saltEntry(rawName: string): string | null | undefined {
+  const text = rawName.toLowerCase().replace(/[()]/g, " ");
+  // Alternatives and extras ("plus flaky salt for serving") don't count.
+  const main = text.split(/\b(?:or|plus|and|for)\b/)[0];
+  const brand = text.match(/\b(?:diamond crystal|morton)/)?.[0]; // first one named
+  // "Diamond Crystal or 1/2 tsp Morton kosher salt" names the salt at the end.
+  const brandFirst = /^\s*(?:diamond crystal|morton)/.test(main) && /\bkosher salt\b/.test(text);
+
+  if (!brandFirst && !/\bsalt$/.test(normalizeName(rawName))) return undefined;
+  if (/\b(?:flak(?:y|e|es|ed)|maldon)\b/.test(main)) return null;
+  if (brandFirst || /\bkosher\b/.test(main)) {
+    return brand === "morton" ? MORTON_KOSHER_SALT : DIAMOND_KOSHER_SALT;
+  }
+  return TABLE_SALT;
 }
 
 export type WeightMatch = {
@@ -215,10 +241,11 @@ export function buildWeightMatcher(
     const described = new Set(words(rawName));
     const nameForms = formsIn(name);
 
-    if (!custom && name[name.length - 1] === "salt") {
-      const target = described.has("kosher") ? KOSHER_SALT : REGULAR_SALT;
-      const source = usable.find((s) => s.name === target);
-      if (source) return { source, score: 1, specificity: described.has("kosher") ? 2 : 1 };
+    const salt = custom ? undefined : saltEntry(rawName);
+    if (salt === null) return null;
+    if (salt) {
+      const source = usable.find((s) => s.name === salt);
+      if (source) return { source, score: 1, specificity: salt === TABLE_SALT ? 1 : 2 };
     }
 
     let best: { candidate: Candidate; rank: number[] } | null = null;

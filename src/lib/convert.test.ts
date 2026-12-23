@@ -89,14 +89,29 @@ describe("matching the real King Arthur chart", () => {
     expect(match(name)).toBeNull();
   });
 
-  it.each(["kosher salt", "coarse kosher salt", "Morton's kosher salt", "kosher sea salt", "salt, kosher"])(
-    "uses Diamond Crystal for %s",
-    (name) => expect(grams(name)).toBe(128),
-  );
-  it.each(["salt", "table salt", "fine sea salt", "flaky sea salt", "Morton salt", "coarse salt"])(
-    "uses regular salt for %s",
-    (name) => expect(grams(name)).toBe(288),
-  );
+  it.each([
+    ["kosher salt", 128],
+    ["coarse kosher salt", 128],
+    ["salt, kosher", 128],
+    ["Diamond Crystal kosher salt", 128],
+    ["kosher salt, plus flaky sea salt for serving", 128],
+    ["Diamond Crystal or 1/2 tsp Morton kosher salt", 128],
+    ["Morton's kosher salt", 256],
+    ["Morton kosher salt", 256],
+    ["Morton’s coarse kosher salt", 256],
+    ["kosher salt (such as Morton)", 256],
+    ["salt", 288],
+    ["table salt", 288],
+    ["sea salt", 288],
+    ["fine sea salt", 288],
+    ["Morton salt", 288],
+    ["flaky salt", null],
+    ["flaky sea salt", null],
+    ["sea salt flakes", null],
+    ["Maldon salt", null],
+  ])("salt: %s is %s g per cup", (name, expected) => {
+    expect(grams(name)).toBe(expected);
+  });
 
   it("doesn't depend on chart order", () => {
     const reversed = buildWeightMatcher([...chart].reverse());
@@ -109,6 +124,11 @@ describe("custom weights", () => {
   const match = buildWeightMatcher([{ name: "cinnamon", gramsPerCup: 125 }], { custom: true });
   it("covers the ground form of the user's ingredient", () => {
     expect(match("ground cinnamon")?.source.gramsPerCup).toBe(125);
+  });
+  it("doesn't use a custom salt for flaky salt", () => {
+    const salt = buildWeightMatcher([{ name: "salt", gramsPerCup: 280 }], { custom: true });
+    expect(salt("sea salt")?.source.gramsPerCup).toBe(280);
+    expect(salt("flaky sea salt")).toBeNull();
   });
   it("doesn't apply to unrelated ingredients", () => {
     expect(match("cinnamon rolls")).toBeNull();
