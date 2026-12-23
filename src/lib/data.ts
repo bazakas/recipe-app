@@ -79,30 +79,30 @@ export async function searchAllBooks(query: string) {
  */
 export async function getBookWithRecipes(bookId: string, { query = "", tag = "" } = {}) {
   const userId = await requireUserId();
-  const role = await getBookRole(userId, bookId);
-  if (!role) return null;
-
-  const book = await prisma.book.findUnique({
-    where: { id: bookId },
-    select: {
-      id: true,
-      name: true,
-      recipes: {
-        select: {
-          id: true,
-          title: true,
-          imageUrl: true,
-          totalTime: true,
-          servingsText: true,
-          sourceUrl: true,
-          notes: true,
-          tags: true,
-          ingredients: { select: { raw: true } },
+  const [role, book] = await Promise.all([
+    getBookRole(userId, bookId),
+    prisma.book.findUnique({
+      where: { id: bookId },
+      select: {
+        id: true,
+        name: true,
+        recipes: {
+          select: {
+            id: true,
+            title: true,
+            imageUrl: true,
+            totalTime: true,
+            servingsText: true,
+            sourceUrl: true,
+            notes: true,
+            tags: true,
+            ingredients: { select: { raw: true } },
+          },
         },
       },
-    },
-  });
-  if (!book) return null;
+    }),
+  ]);
+  if (!role || !book) return null;
 
   // Alphabetical by title, case-insensitive (localeCompare is reliable across
   // SQLite/Postgres, unlike a DB-level ORDER BY on SQLite which is case-sensitive).

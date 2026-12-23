@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
+import { getSession } from "@/lib/authz";
 import { getUserBooks, getUserTags, getBookWithRecipes } from "@/lib/data";
 import { queryParam } from "@/lib/library-search";
 import { AppHeader } from "@/components/AppHeader";
@@ -21,7 +21,7 @@ export default async function BookPage({
   const tag = queryParam(tagParam);
   const filtered = Boolean(query || tag);
   const [session, books, tagSuggestions, book] = await Promise.all([
-    auth(),
+    getSession(),
     getUserBooks(),
     getUserTags(),
     getBookWithRecipes(bookId, { query, tag }),

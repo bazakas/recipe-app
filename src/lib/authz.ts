@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -21,9 +22,15 @@ export function canManage(role: Role | null): boolean {
   return role === "owner";
 }
 
+/**
+ * The signed-in session, or null. Checking it reads the database, so a page and
+ * its data loaders share one check per request.
+ */
+export const getSession = cache(() => auth());
+
 /** The signed-in user's id, or null. */
 export async function currentUserId(): Promise<string | null> {
-  const session = await auth();
+  const session = await getSession();
   return session?.user?.id ?? null;
 }
 

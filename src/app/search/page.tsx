@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { auth } from "@/auth";
+import { getSession } from "@/lib/authz";
 import { getUserBooks, searchAllBooks } from "@/lib/data";
 import { queryParam } from "@/lib/library-search";
 import { AppHeader } from "@/components/AppHeader";
@@ -12,7 +12,7 @@ export default async function SearchPage({
 }) {
   const query = queryParam((await searchParams).q);
   const [session, books, recipes] = await Promise.all([
-    auth(),
+    getSession(),
     getUserBooks(),
     query ? searchAllBooks(query) : [],
   ]);

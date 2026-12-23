@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { auth } from "@/auth";
+import { getSession } from "@/lib/authz";
 import { getUserBooks, getUserTags, getRecipeForUser } from "@/lib/data";
 import { photoUploadsEnabled } from "@/lib/photo-store";
 import { AppHeader } from "@/components/AppHeader";
@@ -12,11 +12,15 @@ export default async function EditRecipePage({
   params: Promise<{ recipeId: string }>;
 }) {
   const { recipeId } = await params;
-  const [session, recipe] = await Promise.all([auth(), getRecipeForUser(recipeId)]);
+  const [session, recipe, books, tagSuggestions] = await Promise.all([
+    getSession(),
+    getRecipeForUser(recipeId),
+    getUserBooks(),
+    getUserTags(),
+  ]);
   if (!recipe) notFound();
   if (recipe.role === "viewer") redirect(`/recipes/${recipeId}`);
 
-  const [books, tagSuggestions] = await Promise.all([getUserBooks(), getUserTags()]);
   const userLabel = session?.user?.name || session?.user?.email || "You";
 
   const initial: RecipeFormValues = {

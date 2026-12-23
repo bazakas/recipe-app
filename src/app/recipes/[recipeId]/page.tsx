@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
+import { getSession } from "@/lib/authz";
 import { getUserBooks, getRecipeForUser } from "@/lib/data";
 import { AppHeader } from "@/components/AppHeader";
 import { RecipeView } from "@/components/RecipeView";
@@ -10,10 +10,13 @@ export default async function RecipePage({
   params: Promise<{ recipeId: string }>;
 }) {
   const { recipeId } = await params;
-  const [session, recipe] = await Promise.all([auth(), getRecipeForUser(recipeId)]);
+  const [session, recipe, books] = await Promise.all([
+    getSession(),
+    getRecipeForUser(recipeId),
+    getUserBooks(),
+  ]);
   if (!recipe) notFound();
 
-  const books = await getUserBooks();
   const userLabel = session?.user?.name || session?.user?.email || "You";
 
   return (

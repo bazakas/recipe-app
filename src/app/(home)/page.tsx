@@ -1,4 +1,4 @@
-import { auth } from "@/auth";
+import { getSession } from "@/lib/authz";
 import { getUserBooks } from "@/lib/data";
 import { photoUploadsEnabled } from "@/lib/photo-store";
 import { AppHeader } from "@/components/AppHeader";
@@ -7,7 +7,7 @@ import { RecipeSearchBox } from "@/components/RecipeSearchBox";
 import { CreateBookCard } from "@/components/CreateBookCard";
 
 export default async function Home() {
-  const [session, books] = await Promise.all([auth(), getUserBooks()]);
+  const [session, books] = await Promise.all([getSession(), getUserBooks()]);
   const userLabel = session?.user?.name || session?.user?.email || "You";
 
   return (
