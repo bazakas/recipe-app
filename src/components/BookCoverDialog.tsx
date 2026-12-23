@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { PhotoField, photoPreview } from "@/components/PhotoField";
+import type { PhotoValue } from "@/lib/photo-upload";
 
 /**
- * Modal for setting a book's cover photo by image URL, with a live preview.
- * Submitting an empty value clears the custom cover (the card then falls back
+ * Modal for setting a book's cover photo, with a live preview.
+ * Saving with no photo clears the custom cover (the card then falls back
  * to a recipe photo, or the book's initial).
  */
 export function BookCoverDialog({
   open,
   initialValue,
-  hasCustomCover,
+  canUpload,
   pending = false,
   error = null,
   onConfirm,
@@ -19,13 +21,13 @@ export function BookCoverDialog({
 }: {
   open: boolean;
   initialValue: string;
-  hasCustomCover: boolean;
+  canUpload: boolean;
   pending?: boolean;
   error?: string | null;
-  onConfirm: (value: string) => void;
+  onConfirm: (value: PhotoValue) => void;
   onCancel: () => void;
 }) {
-  const [value, setValue] = useState(initialValue);
+  const [value, setValue] = useState<PhotoValue>(initialValue);
 
   useEffect(() => {
     if (open) setValue(initialValue);
@@ -42,7 +44,7 @@ export function BookCoverDialog({
 
   if (!open || typeof document === "undefined") return null;
 
-  const preview = /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
+  const preview = photoPreview(value);
 
   return createPortal(
     <div
@@ -53,7 +55,7 @@ export function BookCoverDialog({
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
-          onConfirm(value.trim());
+          onConfirm(value);
         }}
         className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-[var(--shadow)]"
       >
@@ -64,35 +66,22 @@ export function BookCoverDialog({
             <img src={preview} alt="Cover preview" className="h-full w-full object-cover" />
           ) : (
             <div className="grid h-full place-items-center text-sm text-muted">
-              Paste an image link to preview it
+              No photo chosen
             </div>
           )}
         </div>
-        <label className="mt-4 flex flex-col gap-1.5">
-          <span className="label-caps">Image URL</span>
-          <input
-            autoFocus
+        <div className="mt-4">
+          <PhotoField
+            label="Photo"
             value={value}
-            onChange={(e) => setValue(e.target.value)}
-            placeholder="https://…"
-            className="field-input"
+            onChange={setValue}
+            canUpload={canUpload}
+            disabled={pending}
+            hint="With none, the book shows a photo from one of its recipes, or its initial."
           />
-          <span className="text-xs text-muted">
-            Leave blank to use a recipe photo from the book, or the book&apos;s initial.
-          </span>
-        </label>
+        </div>
         {error && <p className="mt-3 text-sm text-hot">{error}</p>}
         <div className="mt-5 flex items-center justify-end gap-2">
-          {hasCustomCover && (
-            <button
-              type="button"
-              onClick={() => onConfirm("")}
-              disabled={pending}
-              className="mr-auto rounded-lg px-3 py-2 text-sm font-medium text-hot hover:underline disabled:opacity-60"
-            >
-              Remove photo
-            </button>
-          )}
           <button
             type="button"
             onClick={onCancel}
