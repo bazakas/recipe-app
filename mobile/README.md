@@ -30,6 +30,12 @@ Needs an Expo account and an Apple Developer membership. Expo builds and signs i
 npx eas-cli@latest build --platform ios --profile production --auto-submit
 ```
 
+## Tests
+
+`npm test` starts the app against a pretend site and uses it like a person would. It needs
+no Mac, simulator or connection. Tests named `KNOWN BUG` describe what should happen and
+are expected to fail; once you fix one, change its `it.failing` to `it`.
+
 ## Good to know
 
 - Recipes you've opened are saved on the phone and still show without a connection.

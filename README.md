@@ -36,6 +36,18 @@ weight chart.
 The app is in [`mobile/`](mobile/README.md). It shares this site's accounts, recipes and
 conversion code, and signs in through `/app-sign-in` or with an email and password.
 
+## Tests
+
+```
+npm test            # logic, then the server against a throwaway database (no setup needed)
+npm run test:e2e    # builds the site and uses it in a real browser
+cd mobile && npm test
+```
+
+None of them touch the database in `.env` or call a paid service. The browser tests need
+`npx playwright install chromium` once. Tests named `KNOWN BUG` describe what should
+happen and are expected to fail; once you fix one, change its `it.fails` to `it`.
+
 ## Tech
 
 - Next.js (App Router) + TypeScript + Tailwind CSS v4
