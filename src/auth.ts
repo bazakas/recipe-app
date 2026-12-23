@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/auth.config";
+import { claimAccountForGoogle } from "@/lib/account-linking";
 
 const credentialsSchema = z.object({
   email: z.string().email(),
@@ -43,31 +44,17 @@ if (googleEnabled) {
   providers.push(Google({ allowDangerousEmailAccountLinking: true }));
 }
 
-/** Ensure a User (and their personal book) exists for the given email. */
-async function ensureUser(email: string, name?: string | null) {
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) return existing;
-  return prisma.user.create({
-    data: {
-      email,
-      name: name ?? null,
-      passwordHash: "", // OAuth-only account; can't sign in with a password
-      memberships: { create: { role: "owner", book: { create: { name: "My Recipes" } } } },
-    },
-  });
-}
-
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers,
   callbacks: {
     ...authConfig.callbacks,
-    async signIn({ user, account }) {
-      // On first Google sign-in, create the app user + their personal book.
+    async signIn({ user, account, profile }) {
+      // On first Google sign-in, create or take over the app user.
       if (account?.provider === "google") {
         const email = user.email?.toLowerCase();
-        if (!email) return false;
-        await ensureUser(email, user.name);
+        if (!email || profile?.email_verified !== true) return false;
+        await claimAccountForGoogle(email, user.name);
       }
       return true;
     },
@@ -80,14 +67,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (email) {
           const dbUser = await prisma.user.findUnique({
             where: { email },
-            select: { id: true, name: true, image: true },
+            select: { id: true, name: true, image: true, sessionVersion: true },
           });
           if (dbUser) {
             token.id = dbUser.id;
             token.name = dbUser.name;
             token.picture = dbUser.image ?? null;
+            token.sessionVersion = dbUser.sessionVersion;
           }
         }
+      } else if (token.id) {
+        // End sessions that were signed out everywhere, or whose user is gone.
+        const dbUser = await prisma.user.findUnique({
+          where: { id: token.id as string },
+          select: { sessionVersion: true },
+        });
+        if (dbUser?.sessionVersion !== (token.sessionVersion ?? 0)) return null;
       }
       // Client-side session.update({ name, image }) after a profile change.
       if (trigger === "update" && session) {

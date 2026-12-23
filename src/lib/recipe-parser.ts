@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { BlockedUrlError, fetchPublicPage } from "@/lib/safe-fetch";
 
 export type ScrapedRecipe = {
   title: string;
@@ -61,10 +62,11 @@ const BLOCKED_STATUSES = new Set([401, 403, 429, 503]);
 async function fetchHtml(url: string): Promise<string> {
   let directStatus: number | null = null;
   try {
-    const res = await fetch(url, { headers: BROWSER_HEADERS, redirect: "follow" });
-    if (res.ok) return await res.text();
+    const res = await fetchPublicPage(url, BROWSER_HEADERS);
+    if (res.ok) return res.html;
     directStatus = res.status;
-  } catch {
+  } catch (err) {
+    if (err instanceof BlockedUrlError) throw new RecipeParseError(err.message, "fetch_failed");
     // Network error — fall through to the proxy.
   }
 

@@ -16,15 +16,16 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.112.3",
-    "@auth/prisma-adapter": "^2.11.2",
+    "@auth/prisma-adapter": "^2.11.3",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "cheerio": "^1.2.0",
     "fraction.js": "^5.3.4",
-    "next": "16.2.10",
-    "next-auth": "^5.0.0-beta.31",
+    "next": "16.5.3",
+    "next-auth": "^5.0.0-beta.32",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "undici": "^7.30.5",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -35,7 +36,7 @@
     "@types/react-dom": "^19",
     "dotenv": "^17.4.2",
     "eslint": "^9",
-    "eslint-config-next": "16.2.10",
+    "eslint-config-next": "16.5.3",
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.1",

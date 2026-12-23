@@ -21,6 +21,11 @@ model User {
   passwordHash String
   createdAt    DateTime @default(now())
 
+  /// Set once Google confirms the person owns this address.
+  emailVerified  DateTime?
+  /// Raised to sign out every existing session.
+  sessionVersion Int       @default(0)
+
   memberships   Membership[]
   addedRecipes  Recipe[]       @relation("AddedBy")
   customWeights CustomWeight[]
