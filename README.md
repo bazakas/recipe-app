@@ -31,6 +31,11 @@ weight chart.
   grams-per-cup value; it follows you across all your books.
 - **Light + dark theme**, following your system preference or a manual toggle.
 
+## iPhone app
+
+The app is in [`mobile/`](mobile/README.md). It shares this site's accounts, recipes and
+conversion code, and signs in through `/app-sign-in` or with an email and password.
+
 ## Tech
 
 - Next.js (App Router) + TypeScript + Tailwind CSS v4

@@ -6,6 +6,14 @@ import { toCups, toGrams, unitKind, type CanonicalUnit } from "@/lib/units";
  * (with a preloaded chart).
  */
 
+/** The weight found for an ingredient, and where it came from. */
+export type IngredientConversion = {
+  gramsPerCup: number | null;
+  matchedName: string | null;
+  matchSource: "custom" | "chart" | null;
+  matchScore: number | null;
+};
+
 export type WeightSource = {
   name: string;
   gramsPerCup: number | null;
