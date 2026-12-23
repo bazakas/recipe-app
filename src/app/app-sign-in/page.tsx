@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/AuthShell";
 import { AppSignInConfirm } from "@/components/AppSignInConfirm";
 import { getSession, requireUserId } from "@/lib/authz";
-import { isChallenge } from "@/lib/app-session";
+import { appSignInUrl, isChallenge, justSignedIn } from "@/lib/app-session";
 import { queryParam } from "@/lib/library-search";
 
 export const metadata: Metadata = { title: "Sign in to the app · Recipe Box" };
 
 /**
  * The phone app opens this page to sign in through the website. People who are
- * signed out go through /login first (see `authorized` in auth.config.ts).
+ * signed out go through /login first (see `authorized` in auth.config.ts), then
+ * straight back to the app.
  */
 export default async function AppSignInPage({
   searchParams,
@@ -17,7 +19,7 @@ export default async function AppSignInPage({
   searchParams: Promise<{ challenge?: string | string[] }>;
 }) {
   const challenge = queryParam((await searchParams).challenge);
-  await requireUserId();
+  const userId = await requireUserId();
   const session = await getSession();
 
   if (!isChallenge(challenge)) {
@@ -29,6 +31,7 @@ export default async function AppSignInPage({
       </AuthShell>
     );
   }
+  if (justSignedIn(session?.user?.signedInAt)) redirect(await appSignInUrl(userId, challenge));
   return (
     <AuthShell title="Sign in to the app" subtitle="Use this account on your phone?">
       <AppSignInConfirm challenge={challenge} email={session?.user?.email ?? ""} />

@@ -20,18 +20,28 @@ export class ApiError extends Error {
 /** Call the website's /api/mobile routes. */
 export async function request<T>(
   path: string,
-  { token, body }: { token?: string | null; body?: object } = {},
+  {
+    token,
+    body,
+    method = body ? "POST" : "GET",
+  }: {
+    token?: string | null;
+    /** Sent as JSON, or as a photo if it's a JPEG's bytes. */
+    body?: object | Uint8Array<ArrayBuffer>;
+    method?: "GET" | "POST" | "DELETE";
+  } = {},
 ): Promise<T> {
+  const isPhoto = body instanceof Uint8Array;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), body ? SLOW_TIMEOUT_MS : TIMEOUT_MS);
   try {
     const res = await fetch(`${SITE_URL}/api/mobile/${path}`, {
-      method: body ? "POST" : "GET",
+      method,
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(body ? { "Content-Type": isPhoto ? "image/jpeg" : "application/json" } : {}),
       },
-      body: body && JSON.stringify(body),
+      body: isPhoto ? body : body && JSON.stringify(body),
       signal: controller.signal,
     });
     const data: unknown = await res.json().catch(() => null);

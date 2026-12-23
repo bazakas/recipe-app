@@ -43,6 +43,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // On fresh sign-in (or any token missing our id), resolve our DB user and
       // hydrate the profile (id/name/picture) onto the token.
       const freshSignIn = Boolean(user) || (!token.id && Boolean(token.email));
+      if (user) token.signedInAt = Date.now();
       if (freshSignIn) {
         const email = (user?.email ?? token.email)?.toLowerCase();
         if (email) {

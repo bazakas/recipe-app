@@ -1,10 +1,9 @@
 import { useKeepAwake } from "expo-keep-awake";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -23,7 +22,7 @@ import {
 } from "@/lib/ingredient-display";
 import { formatQuantity } from "@/lib/quantity";
 import { formatStepIngredient, matchStepIngredients } from "@/lib/step-ingredients";
-import { Button, Cover, ErrorText, Label, OfflineNote, Placeholder } from "~/components/ui";
+import { Button, Cover, ErrorText, Label, OfflineNote, Placeholder, Segments } from "~/components/ui";
 import { errorMessage, request } from "~/lib/api";
 import { useSession } from "~/lib/session";
 import { useApi } from "~/lib/use-api";
@@ -43,7 +42,6 @@ export default function RecipeScreen() {
   );
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <Stack.Screen options={{ title: data?.book.name ?? "" }} />
       {!data ? (
         <Placeholder error={error} onRetry={refresh} />
       ) : (
@@ -63,6 +61,7 @@ export default function RecipeScreen() {
 function Recipe({ recipe, onChanged }: { recipe: AppRecipe; onChanged: () => void }) {
   useKeepAwake(); // so the screen doesn't lock while cooking
   const c = useColors();
+  const router = useRouter();
   const { ingredients, instructions } = recipe;
   const nativeMode = useMemo(() => detectMode(ingredients), [ingredients]);
   const stepIngredients = useMemo(
@@ -89,9 +88,20 @@ function Recipe({ recipe, onChanged }: { recipe: AppRecipe; onChanged: () => voi
       {recipe.imageUrl && (
         <Cover uri={recipe.imageUrl} name={recipe.title} style={styles.photo} />
       )}
-      <Text accessibilityRole="header" style={[styles.title, { color: c.ink }]}>
-        {recipe.title}
-      </Text>
+      <View style={{ gap: 6 }}>
+        <Text
+          accessibilityRole="link"
+          onPress={() =>
+            router.dismissTo({ pathname: "/books/[bookId]", params: { bookId: recipe.book.id } })
+          }
+          style={{ color: c.accent, fontSize: 15, paddingVertical: 4 }}
+        >
+          {recipe.book.name}
+        </Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: c.ink }]}>
+          {recipe.title}
+        </Text>
+      </View>
       <View style={[styles.facts, { borderColor: c.ink }]}>
         {facts.map(([label, value]) => (
           <Text key={label} style={{ color: c.muted, fontSize: 15 }}>
@@ -110,13 +120,17 @@ function Recipe({ recipe, onChanged }: { recipe: AppRecipe; onChanged: () => voi
       </View>
 
       <View style={{ gap: 12 }}>
-        <Segments
-          label="Scale"
-          options={PRESETS.map((p) => ({ value: p, label: `${formatQuantity(p)}×` }))}
-          value={factor}
-          onChange={setFactor}
-        />
-        <Segments label="Units" options={UNITS} value={mode} onChange={setChosenMode} />
+        <Setting label="Scale">
+          <Segments
+            label="Scale"
+            options={PRESETS.map((p) => ({ value: p, label: `${formatQuantity(p)}×` }))}
+            value={factor}
+            onChange={setFactor}
+          />
+        </Setting>
+        <Setting label="Units">
+          <Segments label="Units" options={UNITS} value={mode} onChange={setChosenMode} />
+        </Setting>
       </View>
 
       <View>
@@ -170,43 +184,13 @@ function Recipe({ recipe, onChanged }: { recipe: AppRecipe; onChanged: () => voi
   );
 }
 
-/** A row of choices where one is always picked. */
-function Segments<T extends string | number>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  const c = useColors();
+function Setting({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <View style={styles.segmentRow}>
+    <View style={styles.setting}>
       <View style={{ width: 52 }}>
         <Label>{label}</Label>
       </View>
-      <View style={[styles.segments, { borderColor: c.line, backgroundColor: c.surface }]}>
-        {options.map((o) => {
-          const on = o.value === value;
-          return (
-            <Pressable
-              key={o.value}
-              accessibilityRole="button"
-              accessibilityLabel={`${label} ${o.label}`}
-              accessibilityState={{ selected: on }}
-              onPress={() => onChange(o.value)}
-              style={[styles.segment, on && { backgroundColor: c.accent }]}
-            >
-              <Text style={{ color: on ? c.accentFg : c.ink, fontSize: 15, fontWeight: "600" }}>
-                {o.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <View style={{ flex: 1 }}>{children}</View>
     </View>
   );
 }
@@ -330,9 +314,7 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     marginTop: -12,
   },
-  segmentRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  segments: { flex: 1, flexDirection: "row", borderWidth: 1, borderRadius: 10, overflow: "hidden" },
-  segment: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  setting: { flexDirection: "row", alignItems: "center", gap: 8 },
   ingredient: { flexDirection: "row", gap: 12, paddingVertical: 12 },
   amount: { width: 104, fontFamily: mono, fontSize: 14, lineHeight: 22, fontWeight: "600" },
   step: { flexDirection: "row", gap: 10 },

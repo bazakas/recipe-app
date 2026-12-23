@@ -34,7 +34,13 @@ export function bearerToken(headers: Pick<Headers, "get">): string | null {
   return headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1] ?? null;
 }
 
-const profile = { id: true, name: true, email: true, sessionVersion: true } as const;
+const profile = {
+  id: true,
+  name: true,
+  email: true,
+  image: true,
+  sessionVersion: true,
+} as const;
 
 /** A new app session for a user, or null if the account is gone. */
 export async function startAppSession(userId: string) {
@@ -68,6 +74,21 @@ export function isChallenge(value: unknown): value is string {
 /** A code the app can trade for a session, if it knows the challenge's secret. */
 export function createSignInCode(userId: string, challenge: string): Promise<string> {
   return encode({ token: { id: userId, challenge }, secret: secret(), ...CODE });
+}
+
+/** The link that opens the phone app and signs it in as this user. */
+export async function appSignInUrl(userId: string, challenge: string): Promise<string> {
+  const code = await createSignInCode(userId, challenge);
+  return `recipebox://signed-in?code=${encodeURIComponent(code)}`;
+}
+
+/**
+ * Whether someone signed in to the website moments ago. If so, choosing the
+ * account was their go-ahead for the app too. Otherwise the app sign-in page
+ * has to ask, or any link to it could sign an app in without them knowing.
+ */
+export function justSignedIn(signedInAt: number | undefined): boolean {
+  return signedInAt != null && Date.now() - signedInAt < 60_000;
 }
 
 /** The user a code was made for, or null if the code or its secret is wrong. */

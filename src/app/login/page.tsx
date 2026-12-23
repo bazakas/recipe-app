@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { getProviders, signIn } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
 import { GoogleButton } from "@/components/GoogleButton";
@@ -17,7 +17,6 @@ export default function LoginPage() {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const returnTo = returnPath(params.get("callbackUrl"));
   // The phone app's Google button links here with ?provider=google.
@@ -60,8 +59,8 @@ function LoginForm() {
       setError("That email and password don't match. Try again.");
       return;
     }
-    router.push(returnTo);
-    router.refresh();
+    // A full page load, since the app's sign-in page redirects out of the browser.
+    window.location.assign(returnTo);
   }
 
   if (openingGoogle) {

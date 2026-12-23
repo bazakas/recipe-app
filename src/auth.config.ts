@@ -38,6 +38,7 @@ export const authConfig = {
     session({ session, token }) {
       if (session.user) {
         if (token.id) session.user.id = token.id as string;
+        session.user.signedInAt = token.signedInAt as number | undefined;
         session.user.name = (token.name as string | null) ?? null;
         session.user.image = (token.picture as string | null) ?? null;
       }

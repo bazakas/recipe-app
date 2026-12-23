@@ -91,6 +91,42 @@ export function SearchField({ label, ...props }: TextInputProps & { label: strin
   );
 }
 
+/** A row of choices where one is always picked. */
+export function Segments<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={[styles.segments, { borderColor: c.line, backgroundColor: c.surface }]}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="button"
+            accessibilityLabel={`${label} ${o.label}`}
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.value)}
+            style={[styles.segment, on && { backgroundColor: c.accent }]}
+          >
+            <Text style={{ color: on ? c.accentFg : c.ink, fontSize: 15, fontWeight: "600" }}>
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Small capitals used for section headings. */
 export function Label({ children }: { children: React.ReactNode }) {
   const c = useColors();
@@ -102,10 +138,12 @@ export function Cover({
   uri,
   name,
   style,
+  letterSize = 30,
 }: {
   uri: string | null;
   name: string;
   style: StyleProp<ViewStyle>;
+  letterSize?: number;
 }) {
   const c = useColors();
   const [failed, setFailed] = useState<string | null>(null);
@@ -121,7 +159,7 @@ export function Cover({
           accessible={false}
         />
       ) : (
-        <Text style={{ fontFamily: serif, fontSize: 30, color: c.accent }} accessible={false}>
+        <Text style={{ fontFamily: serif, fontSize: letterSize, color: c.accent }} accessible={false}>
           {name.trim().charAt(0).toUpperCase()}
         </Text>
       )}
@@ -180,6 +218,8 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: 16, fontWeight: "600" },
   input: { minHeight: 46, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
   label: { fontSize: 11, fontWeight: "700", letterSpacing: 1.3, textTransform: "uppercase" },
+  segments: { flexDirection: "row", borderWidth: 1, borderRadius: 10, overflow: "hidden" },
+  segment: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center" },
   cover: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
   note: { borderWidth: 1, borderRadius: 10, padding: 10 },
   placeholder: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 32 },

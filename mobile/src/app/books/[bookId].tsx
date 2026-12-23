@@ -3,12 +3,12 @@ import { useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppBookRecipes } from "@/lib/app-api-types";
-import { HeaderButton } from "~/components/header-button";
+import { AccountButton, HeaderButton, headerRight } from "~/components/header";
 import { RecipeRow } from "~/components/recipe-row";
 import { OfflineNote, Placeholder, SearchField } from "~/components/ui";
 import { useApi } from "~/lib/use-api";
 import { useDebounced } from "~/lib/use-debounced";
-import { useColors } from "~/theme";
+import { serif, useColors } from "~/theme";
 
 export default function Book() {
   const c = useColors();
@@ -31,15 +31,17 @@ export default function Book() {
     <View style={{ flex: 1 }}>
       <Stack.Screen
         options={{
-          title: data?.name ?? "",
-          headerRight: canAdd
-            ? () => (
+          ...headerRight(
+            <>
+              {canAdd && (
                 <HeaderButton
                   title="Add"
                   onPress={() => router.push({ pathname: "/add", params: { bookId } })}
                 />
-              )
-            : undefined,
+              )}
+              <AccountButton />
+            </>,
+          ),
         }}
       />
       {!data ? (
@@ -47,6 +49,9 @@ export default function Book() {
       ) : (
         <>
           <View style={styles.search}>
+            <Text accessibilityRole="header" style={[styles.title, { color: c.ink }]}>
+              {data.name}
+            </Text>
             <SearchField label="Search this book" value={text} onChangeText={setText} />
           </View>
           {data.tags.length > 0 && (
@@ -125,10 +130,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 4,
     paddingBottom: 12,
+    gap: 12,
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
   },
+  title: { fontFamily: serif, fontSize: 28, lineHeight: 34 },
   tagBar: { flexGrow: 0, width: "100%", maxWidth: 720, alignSelf: "center" },
   tags: { paddingHorizontal: 16, paddingBottom: 12, gap: 8 },
   tag: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },

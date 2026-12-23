@@ -18,6 +18,10 @@
       "expo-router",
       "expo-secure-store",
       [
+        "expo-image-picker",
+        { "photosPermission": "Choose a photo to use as your profile picture." }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#1f4b6e",
