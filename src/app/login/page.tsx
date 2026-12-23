@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
 import { GoogleButton } from "@/components/GoogleButton";
+import { authHref, returnPath } from "@/lib/return-path";
 
 export default function LoginPage() {
   return (
@@ -17,7 +18,7 @@ export default function LoginPage() {
 
 function LoginForm() {
   const router = useRouter();
-  const params = useSearchParams();
+  const returnTo = returnPath(useSearchParams().get("callbackUrl"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +38,7 @@ function LoginForm() {
       setError("That email and password don't match. Try again.");
       return;
     }
-    router.push(params.get("callbackUrl") || "/");
+    router.push(returnTo);
     router.refresh();
   }
 
@@ -73,10 +74,10 @@ function LoginForm() {
           {pending ? "Signing in…" : "Sign in"}
         </button>
       </form>
-      <GoogleButton callbackUrl={params.get("callbackUrl") || "/"} />
+      <GoogleButton callbackUrl={returnTo} />
       <p className="mt-6 text-sm text-muted">
         New here?{" "}
-        <Link href="/signup" className="font-semibold text-accent underline-offset-2 hover:underline">
+        <Link href={authHref("/signup", returnTo)} className="font-semibold text-accent underline-offset-2 hover:underline">
           Create an account
         </Link>
       </p>

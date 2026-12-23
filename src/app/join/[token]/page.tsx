@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { JoinButton } from "@/components/JoinButton";
+import { currentUserId } from "@/lib/authz";
+import { authHref } from "@/lib/return-path";
 
 /** The book behind an invite token, with a resolved cover photo, or null. */
 async function getInviteBook(token: string) {
@@ -71,7 +73,8 @@ export default async function JoinPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const book = await getInviteBook(token);
+  const [book, userId] = await Promise.all([getInviteBook(token), currentUserId()]);
+  const joinPath = `/join/${encodeURIComponent(token)}`;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center px-5 py-12 text-center">
@@ -111,7 +114,27 @@ export default async function JoinPage({
                 You&apos;ve been invited to this shared recipe book. Join to view and add
                 recipes.
               </p>
-              <JoinButton token={token} />
+              {userId ? (
+                <JoinButton token={token} />
+              ) : (
+                <>
+                  <Link
+                    href={authHref("/login", joinPath)}
+                    className="mt-5 inline-block rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg"
+                  >
+                    Sign in to join
+                  </Link>
+                  <p className="mt-4 text-sm text-muted">
+                    New here?{" "}
+                    <Link
+                      href={authHref("/signup", joinPath)}
+                      className="font-semibold text-accent underline-offset-2 hover:underline"
+                    >
+                      Create an account
+                    </Link>
+                  </p>
+                </>
+              )}
             </>
           )}
         </div>
