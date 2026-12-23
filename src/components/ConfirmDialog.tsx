@@ -6,13 +6,14 @@ import { createPortal } from "react-dom";
 /**
  * A centered confirmation modal, rendered via a portal to document.body so it's
  * never clipped or repositioned by transformed/overflow-hidden ancestors (e.g.
- * cards that animate on hover). Used for all destructive confirmations.
+ * cards that animate on hover). Destructive unless `tone` is "accent".
  */
 export function ConfirmDialog({
   open,
   title,
   confirmLabel,
   pendingLabel = "Deleting…",
+  tone = "danger",
   onConfirm,
   onCancel,
   pending = false,
@@ -23,6 +24,7 @@ export function ConfirmDialog({
   title: string;
   confirmLabel: string;
   pendingLabel?: string;
+  tone?: "danger" | "accent";
   onConfirm: () => void;
   onCancel: () => void;
   pending?: boolean;
@@ -63,7 +65,9 @@ export function ConfirmDialog({
           <button
             onClick={onConfirm}
             disabled={pending}
-            className="rounded-lg bg-hot px-4 py-2 text-sm font-semibold text-hot-fg disabled:opacity-60"
+            className={`rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60 ${
+              tone === "accent" ? "bg-accent text-accent-fg" : "bg-hot text-hot-fg"
+            }`}
           >
             {pending ? pendingLabel : confirmLabel}
           </button>

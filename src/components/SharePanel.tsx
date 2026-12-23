@@ -6,7 +6,9 @@ import {
   createShareLink,
   revokeShareLink,
   leaveOrRemoveMember,
+  makeOwner,
 } from "@/lib/actions";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 type Member = { id: string; name: string | null; email: string; role: string };
 type ShareLink = { id: string; token: string; role: string };
@@ -33,6 +35,9 @@ export function SharePanel({
   const router = useRouter();
   const isOwner = role === "owner";
   const [creating, setCreating] = useState(false);
+  const [promoting, setPromoting] = useState<Member | null>(null);
+  const [promotePending, setPromotePending] = useState(false);
+  const [promoteError, setPromoteError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   // Native share sheet exists mainly on mobile / secure contexts. Detect on the
   // client to avoid a hydration mismatch.
@@ -92,6 +97,18 @@ export function SharePanel({
     const res = await revokeShareLink(id);
     if (res.ok) refresh();
     else alert(res.error);
+  }
+
+  async function onMakeOwner() {
+    if (!promoting) return;
+    setPromotePending(true);
+    setPromoteError(null);
+    const res = await makeOwner(bookId, promoting.id);
+    setPromotePending(false);
+    if (res.ok) {
+      setPromoting(null);
+      refresh();
+    } else setPromoteError(res.error);
   }
 
   async function onRemove(userId: string, self: boolean) {
@@ -187,7 +204,8 @@ export function SharePanel({
         <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
           {members.map((m) => {
             const self = m.id === viewerId;
-            const canRemove = (isOwner && !self) || self;
+            // Someone alone in a book deletes it rather than leaving it.
+            const canRemove = self ? members.length > 1 : isOwner && m.role !== "owner";
             return (
               <li key={m.id} className="flex items-center gap-3 px-3 py-2.5">
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-sm font-semibold uppercase">
@@ -208,6 +226,17 @@ export function SharePanel({
                 >
                   {m.role}
                 </span>
+                {isOwner && m.role !== "owner" && (
+                  <button
+                    onClick={() => {
+                      setPromoteError(null);
+                      setPromoting(m);
+                    }}
+                    className="text-xs text-accent hover:underline"
+                  >
+                    Make owner
+                  </button>
+                )}
                 {canRemove && (
                   <button
                     onClick={() => onRemove(m.id, self)}
@@ -221,6 +250,21 @@ export function SharePanel({
           })}
         </ul>
       </section>
+
+      <ConfirmDialog
+        open={promoting !== null}
+        title={`Make ${promoting?.name || promoting?.email} an owner?`}
+        confirmLabel="Make owner"
+        pendingLabel="Saving…"
+        tone="accent"
+        pending={promotePending}
+        error={promoteError}
+        onConfirm={onMakeOwner}
+        onCancel={() => setPromoting(null)}
+      >
+        They&apos;ll be able to rename or delete “{bookName}”, invite people, and remove
+        members. You&apos;ll stay an owner too. This can&apos;t be undone.
+      </ConfirmDialog>
     </div>
   );
 }

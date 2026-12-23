@@ -85,6 +85,15 @@ export function BookCard({ book }: { book: BookCardData }) {
     }
   }
 
+  const leaveItem = {
+    label: "Leave book",
+    danger: true,
+    onClick: () => {
+      setError(null);
+      setLeaveOpen(true);
+    },
+  };
+
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--shadow)] transition-transform hover:-translate-y-0.5">
       {/* Stretched link covers the card without nesting the menu button. */}
@@ -135,6 +144,7 @@ export function BookCard({ book }: { book: BookCardData }) {
                       setCoverOpen(true);
                     },
                   },
+                  ...(shared ? [leaveItem] : []),
                   {
                     label: "Delete book",
                     danger: true,
@@ -144,16 +154,7 @@ export function BookCard({ book }: { book: BookCardData }) {
                     },
                   },
                 ]
-              : [
-                  {
-                    label: "Leave book",
-                    danger: true,
-                    onClick: () => {
-                      setError(null);
-                      setLeaveOpen(true);
-                    },
-                  },
-                ]
+              : [leaveItem]
           }
         />
       </div>
