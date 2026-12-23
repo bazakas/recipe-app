@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { addManualRecipe, updateRecipe } from "@/lib/actions";
+import { TagField } from "@/components/TagField";
 
 export type RecipeFormValues = {
   title: string;
@@ -14,6 +15,7 @@ export type RecipeFormValues = {
   ingredients: string;
   instructions: string;
   notes: string;
+  tags: string;
 };
 
 const EMPTY: RecipeFormValues = {
@@ -26,16 +28,19 @@ const EMPTY: RecipeFormValues = {
   ingredients: "",
   instructions: "",
   notes: "",
+  tags: "",
 };
 
 export function ManualRecipeForm({
   bookId,
   recipeId,
   initial,
+  tagSuggestions,
 }: {
   bookId: string;
   recipeId?: string; // present → edit mode
   initial?: RecipeFormValues;
+  tagSuggestions: string[];
 }) {
   const router = useRouter();
   const isEdit = Boolean(recipeId);
@@ -152,6 +157,18 @@ export function ManualRecipeForm({
           className="field-input text-sm leading-relaxed"
         />
       </Field>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="label-caps">Tags (optional)</span>
+        <TagField
+          value={form.tags}
+          onChange={(v) => set("tags", v)}
+          suggestions={tagSuggestions}
+        />
+        <span className="text-xs text-muted">
+          Separate with commas. Everyone in the book sees the same tags.
+        </span>
+      </div>
 
       {error && <p className="text-sm text-hot">{error}</p>}
 

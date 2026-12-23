@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { moveRecipes, deleteRecipes } from "@/lib/actions";
+import { moveRecipes, deleteRecipes, tagRecipes } from "@/lib/actions";
 import { CardMenu } from "@/components/CardMenu";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { TagField } from "@/components/TagField";
 import { MoveRecipeDialog } from "@/components/MoveRecipeDialog";
 
 export type LibraryRecipe = {
@@ -24,17 +25,21 @@ export function RecipeLibrary({
   canEdit,
   books,
   recipes,
+  tagSuggestions,
 }: {
   currentBookId: string;
   canEdit: boolean;
   books: BookRef[];
   recipes: LibraryRecipe[];
+  tagSuggestions: string[];
 }) {
   const router = useRouter();
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [moveIds, setMoveIds] = useState<string[] | null>(null);
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+  const [tagIds, setTagIds] = useState<string[] | null>(null);
+  const [tagText, setTagText] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,6 +68,25 @@ export function RecipeLibrary({
     setPending(false);
     if (res.ok) {
       setMoveIds(null);
+      exitSelect();
+      router.refresh();
+    } else setError(res.error);
+  }
+
+  function startTagging(ids: string[]) {
+    setError(null);
+    setTagText("");
+    setTagIds(ids);
+  }
+
+  async function doTag() {
+    if (!tagIds) return;
+    setPending(true);
+    setError(null);
+    const res = await tagRecipes(tagIds, tagText);
+    setPending(false);
+    if (res.ok) {
+      setTagIds(null);
       exitSelect();
       router.refresh();
     } else setError(res.error);
@@ -97,6 +121,13 @@ export function RecipeLibrary({
             <>
               <span className="text-sm text-muted">{selected.size} selected</span>
               <div className="ml-auto flex items-center gap-2">
+                <button
+                  disabled={selected.size === 0}
+                  onClick={() => startTagging([...selected])}
+                  className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-2 disabled:opacity-50"
+                >
+                  Tag
+                </button>
                 <button
                   disabled={selected.size === 0}
                   onClick={() => {
@@ -183,6 +214,7 @@ export function RecipeLibrary({
                     <CardMenu
                       label={`Options for ${r.title}`}
                       items={[
+                        { label: "Add tags", onClick: () => startTagging([r.id]) },
                         {
                           label: "Move to another book",
                           onClick: () => {
@@ -226,6 +258,23 @@ export function RecipeLibrary({
         onConfirm={doMove}
         onCancel={() => setMoveIds(null)}
       />
+
+      <ConfirmDialog
+        open={tagIds !== null}
+        title={(tagIds?.length ?? 0) === 1 ? "Add tags" : `Add tags to ${tagIds?.length ?? 0} recipes`}
+        confirmLabel="Add tags"
+        pendingLabel="Saving…"
+        tone="accent"
+        pending={pending}
+        error={error}
+        onConfirm={doTag}
+        onCancel={() => setTagIds(null)}
+      >
+        <TagField value={tagText} onChange={setTagText} suggestions={tagSuggestions} />
+        <p className="mt-2 text-xs text-muted">
+          Separate with commas. To remove a tag, edit the recipe.
+        </p>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={deleteIds !== null}

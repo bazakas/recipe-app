@@ -4,6 +4,7 @@ import { withWeights } from "@/lib/recipe-conversion";
 import { parseIngredient } from "@/lib/ingredient-parser";
 import { splitIngredientLine } from "@/lib/ingredient-split";
 import { searchRecipes } from "@/lib/library-search";
+import { countTags } from "@/lib/tags";
 
 /** All books the current user belongs to, with their role and recipe counts. */
 export async function getUserBooks() {
@@ -56,6 +57,7 @@ export async function searchAllBooks(query: string) {
       title: true,
       imageUrl: true,
       notes: true,
+      tags: true,
       ingredients: { select: { raw: true } },
       book: { select: { name: true } },
     },
@@ -73,9 +75,9 @@ export async function searchAllBooks(query: string) {
 
 /**
  * A book plus its recipes (cards), or null if the user can't access it. With a
- * query, only the recipes that match it.
+ * query or a tag, only the recipes that match.
  */
-export async function getBookWithRecipes(bookId: string, query = "") {
+export async function getBookWithRecipes(bookId: string, { query = "", tag = "" } = {}) {
   const userId = await requireUserId();
   const role = await getBookRole(userId, bookId);
   if (!role) return null;
@@ -94,6 +96,7 @@ export async function getBookWithRecipes(bookId: string, query = "") {
           servingsText: true,
           sourceUrl: true,
           notes: true,
+          tags: true,
           ingredients: { select: { raw: true } },
         },
       },
@@ -107,7 +110,8 @@ export async function getBookWithRecipes(bookId: string, query = "") {
     .map((r) => ({ ...r, ingredients: r.ingredients.map((i) => i.raw) }))
     .sort(byTitle);
   // Only what the cards show; the rest was for searching.
-  const recipes = searchRecipes(all, query).map((r) => ({
+  const tagged = tag ? all.filter((r) => r.tags.includes(tag)) : all;
+  const recipes = searchRecipes(tagged, query).map((r) => ({
     id: r.id,
     title: r.title,
     imageUrl: r.imageUrl,
@@ -115,7 +119,18 @@ export async function getBookWithRecipes(bookId: string, query = "") {
     servingsText: r.servingsText,
     ingredientCount: r.ingredients.length,
   }));
-  return { id: book.id, name: book.name, recipes, recipeCount: all.length, role };
+  return { id: book.id, name: book.name, recipes, recipeCount: all.length, tags: countTags(all), role };
+}
+
+/** Tags used in any of the user's books, most used first. */
+export async function getUserTags() {
+  const userId = await requireUserId();
+  return countTags(
+    await prisma.recipe.findMany({
+      where: { book: { memberships: { some: { userId } } }, tags: { isEmpty: false } },
+      select: { tags: true },
+    }),
+  );
 }
 
 /** A single recipe with ingredients annotated with grams-per-cup, or null. */
@@ -160,6 +175,7 @@ export async function getRecipeForUser(recipeId: string) {
     totalTime: recipe.totalTime,
     instructions: (recipe.instructions as string[]) ?? [],
     notes: recipe.notes,
+    tags: recipe.tags,
     addedBy: recipe.addedBy,
     book: recipe.book,
     role,

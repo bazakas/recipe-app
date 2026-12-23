@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/auth";
-import { getUserBooks } from "@/lib/data";
+import { getUserBooks, getUserTags } from "@/lib/data";
 import { getBookRole, canEdit } from "@/lib/authz";
 import { AppHeader } from "@/components/AppHeader";
 import { ManualRecipeForm } from "@/components/ManualRecipeForm";
@@ -12,7 +12,11 @@ export default async function NewRecipePage({
   params: Promise<{ bookId: string }>;
 }) {
   const { bookId } = await params;
-  const [session, books] = await Promise.all([auth(), getUserBooks()]);
+  const [session, books, tagSuggestions] = await Promise.all([
+    auth(),
+    getUserBooks(),
+    getUserTags(),
+  ]);
   const book = books.find((b) => b.id === bookId);
   if (!book) notFound();
   if (!canEdit(await getBookRole(session!.user.id, bookId))) {
@@ -33,7 +37,7 @@ export default async function NewRecipePage({
           Type it out yourself. It scales and converts to grams just like an imported
           recipe.
         </p>
-        <ManualRecipeForm bookId={bookId} />
+        <ManualRecipeForm bookId={bookId} tagSuggestions={tagSuggestions} />
       </main>
     </>
   );
