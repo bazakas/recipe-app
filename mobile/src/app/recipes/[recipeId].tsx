@@ -69,8 +69,20 @@ function Recipe({ recipe, onChanged }: { recipe: AppRecipe; onChanged: () => voi
     [instructions, ingredients],
   );
   const [factor, setFactor] = useState(1);
+  const [scaleText, setScaleText] = useState("1");
   const [chosenMode, setChosenMode] = useState<UnitMode | null>(null);
   const mode = chosenMode ?? nativeMode;
+
+  function choosePreset(preset: number) {
+    setFactor(preset);
+    setScaleText(String(preset));
+  }
+
+  function changeScaleText(text: string) {
+    setScaleText(text);
+    const value = Number(text.replace(",", ".")); // some keyboards type a decimal comma
+    if (Number.isFinite(value) && value > 0) setFactor(value);
+  }
 
   const servings =
     recipe.servings != null
@@ -125,8 +137,24 @@ function Recipe({ recipe, onChanged }: { recipe: AppRecipe; onChanged: () => voi
             label="Scale"
             options={PRESETS.map((p) => ({ value: p, label: `${formatQuantity(p)}×` }))}
             value={factor}
-            onChange={setFactor}
+            onChange={choosePreset}
           />
+          <View style={styles.custom}>
+            <Text style={{ color: c.muted, fontSize: 15 }}>Custom ×</Text>
+            <TextInput
+              accessibilityLabel="Custom scale"
+              value={scaleText}
+              onChangeText={changeScaleText}
+              // Left empty or at 0, it goes back to the scale in use.
+              onBlur={() => setScaleText(String(factor))}
+              inputMode="decimal"
+              selectTextOnFocus
+              style={[
+                styles.customInput,
+                { color: c.ink, borderColor: c.line, backgroundColor: c.surface },
+              ]}
+            />
+          </View>
         </Setting>
         <Setting label="Units">
           <Segments label="Units" options={UNITS} value={mode} onChange={setChosenMode} />
@@ -187,7 +215,7 @@ function Recipe({ recipe, onChanged }: { recipe: AppRecipe; onChanged: () => voi
 function Setting({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <View style={styles.setting}>
-      <View style={{ width: 52 }}>
+      <View style={styles.settingLabel}>
         <Label>{label}</Label>
       </View>
       <View style={{ flex: 1 }}>{children}</View>
@@ -314,7 +342,18 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     marginTop: -12,
   },
-  setting: { flexDirection: "row", alignItems: "center", gap: 8 },
+  setting: { flexDirection: "row", gap: 8 },
+  // As tall as the buttons beside it, so the label lines up with them.
+  settingLabel: { width: 52, height: 46, justifyContent: "center" },
+  custom: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
+  customInput: {
+    width: 88,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontSize: 16,
+  },
   ingredient: { flexDirection: "row", gap: 12, paddingVertical: 12 },
   amount: { width: 104, fontFamily: mono, fontSize: 14, lineHeight: 22, fontWeight: "600" },
   step: { flexDirection: "row", gap: 10 },

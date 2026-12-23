@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Cover } from "~/components/ui";
+import { useGoHome } from "~/lib/go-home";
 import { useSession } from "~/lib/session";
 import { serif, useColors } from "~/theme";
 
@@ -30,12 +31,12 @@ function customItem(element: React.ReactElement) {
 /** The app's name, which goes back to the list of books, as on the website. */
 function HomeLink() {
   const c = useColors();
-  const router = useRouter();
+  const goHome = useGoHome();
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel="Recipe Box, home"
-      onPress={() => router.dismissTo("/")}
+      onPress={goHome}
       hitSlop={10}
       style={styles.home}
     >
