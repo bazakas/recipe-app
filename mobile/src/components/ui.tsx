@@ -1,0 +1,179 @@
+import { Image } from "expo-image";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type PressableProps,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
+} from "react-native";
+import { serif, useColors } from "~/theme";
+
+export function Button({
+  title,
+  kind = "primary",
+  pending = false,
+  disabled,
+  ...props
+}: Omit<PressableProps, "style" | "children"> & {
+  title: string;
+  kind?: "primary" | "secondary";
+  pending?: boolean;
+}) {
+  const c = useColors();
+  const primary = kind === "primary";
+  const off = disabled || pending;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(off), busy: pending }}
+      disabled={off}
+      style={({ pressed }) => [
+        styles.button,
+        {
+          backgroundColor: primary ? c.accent : c.surface,
+          borderColor: primary ? c.accent : c.line,
+          opacity: off ? 0.6 : pressed ? 0.8 : 1,
+        },
+      ]}
+      {...props}
+    >
+      {pending && <ActivityIndicator color={primary ? c.accentFg : c.ink} />}
+      <Text style={[styles.buttonText, { color: primary ? c.accentFg : c.ink }]}>{title}</Text>
+    </Pressable>
+  );
+}
+
+export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
+  const c = useColors();
+  return (
+    <View style={{ gap: 6 }}>
+      <Label>{label}</Label>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={c.muted}
+        style={[
+          styles.input,
+          { color: c.ink, backgroundColor: c.surface, borderColor: c.line },
+          style,
+        ]}
+        {...props}
+      />
+    </View>
+  );
+}
+
+export function SearchField({ label, ...props }: TextInputProps & { label: string }) {
+  const c = useColors();
+  return (
+    <TextInput
+      accessibilityLabel={label}
+      placeholder={label}
+      placeholderTextColor={c.muted}
+      autoCapitalize="none"
+      autoCorrect={false}
+      clearButtonMode="while-editing"
+      returnKeyType="search"
+      style={[styles.input, { color: c.ink, backgroundColor: c.surface, borderColor: c.line }]}
+      {...props}
+    />
+  );
+}
+
+/** Small capitals used for section headings. */
+export function Label({ children }: { children: React.ReactNode }) {
+  const c = useColors();
+  return <Text style={[styles.label, { color: c.muted }]}>{children}</Text>;
+}
+
+/** A photo, or the first letter of the name when there isn't one. */
+export function Cover({
+  uri,
+  name,
+  style,
+}: {
+  uri: string | null;
+  name: string;
+  style: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <View style={[styles.cover, { backgroundColor: c.accentSoft }, style]}>
+      {uri && failed !== uri ? (
+        <Image
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={150}
+          onError={() => setFailed(uri)}
+          accessible={false}
+        />
+      ) : (
+        <Text style={{ fontFamily: serif, fontSize: 30, color: c.accent }} accessible={false}>
+          {name.trim().charAt(0).toUpperCase()}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+export function ErrorText({ children }: { children: string }) {
+  const c = useColors();
+  return (
+    <Text accessibilityRole="alert" style={{ color: c.hot, fontSize: 14 }}>
+      {children}
+    </Text>
+  );
+}
+
+/** Shown above a page that couldn't be updated. */
+export function OfflineNote({ message }: { message: string }) {
+  const c = useColors();
+  return (
+    <View style={[styles.note, { backgroundColor: c.surface2, borderColor: c.line }]}>
+      <Text style={{ color: c.muted, fontSize: 13 }}>{message} Showing the last saved copy.</Text>
+    </View>
+  );
+}
+
+/** Fills a screen that has nothing to show yet: loading, or what went wrong. */
+export function Placeholder({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+  const c = useColors();
+  return (
+    <View style={styles.placeholder}>
+      {error ? (
+        <>
+          <Text style={{ color: c.muted, fontSize: 16, textAlign: "center" }}>{error}</Text>
+          <Button title="Try again" kind="secondary" onPress={onRetry} />
+        </>
+      ) : (
+        <ActivityIndicator accessibilityLabel="Loading" color={c.muted} />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: 48,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buttonText: { fontSize: 16, fontWeight: "600" },
+  input: { minHeight: 46, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  label: { fontSize: 11, fontWeight: "700", letterSpacing: 1.3, textTransform: "uppercase" },
+  cover: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  note: { borderWidth: 1, borderRadius: 10, padding: 10 },
+  placeholder: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 32 },
+});

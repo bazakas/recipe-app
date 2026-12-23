@@ -1,14 +1,7 @@
 import type { DisplayIngredient } from "@/lib/ingredient-display";
 import type { ParsedIngredient } from "@/lib/ingredient-parser";
 import { prisma } from "@/lib/prisma";
-import { buildWeightMatcher, type WeightSource } from "@/lib/convert";
-
-export type IngredientConversion = {
-  gramsPerCup: number | null;
-  matchedName: string | null;
-  matchSource: "custom" | "chart" | null;
-  matchScore: number | null;
-};
+import { buildWeightMatcher, type IngredientConversion, type WeightSource } from "@/lib/convert";
 
 /**
  * For each ingredient name, find the best grams-per-cup value, preferring the

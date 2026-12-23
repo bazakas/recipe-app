@@ -1,6 +1,8 @@
 import { cache } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { bearerToken, userIdFromAppToken } from "@/lib/app-session";
 import { prisma } from "@/lib/prisma";
 
 export type Role = "owner" | "member" | "viewer";
@@ -28,8 +30,10 @@ export function canManage(role: Role | null): boolean {
  */
 export const getSession = cache(() => auth());
 
-/** The signed-in user's id, or null. */
+/** The signed-in user's id, or null. The phone app sends a token, not a cookie. */
 export async function currentUserId(): Promise<string | null> {
+  const token = bearerToken(await headers());
+  if (token) return (await userIdFromAppToken(token)) ?? null;
   const session = await getSession();
   return session?.user?.id ?? null;
 }

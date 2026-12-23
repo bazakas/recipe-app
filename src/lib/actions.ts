@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { currentUserId, requireUserId, getBookRole, canEdit, canManage, type Role } from "@/lib/authz";
 import { promoteToOwner, removeFromBook } from "@/lib/membership";
 import { scrapeRecipe, RecipeParseError } from "@/lib/recipe-parser";
+import { createSignInCode, isChallenge } from "@/lib/app-session";
 import { parseIngredient } from "@/lib/ingredient-parser";
 import { mergeTags, parseTags } from "@/lib/tags";
 import { deleteUnusedPhotos } from "@/lib/photo-store";
@@ -596,4 +597,14 @@ export async function changePassword(
   const passwordHash = await bcrypt.hash(newPassword, 10);
   await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
   return { ok: true };
+}
+
+/** Let the phone app sign in as this user; returns the link that opens the app. */
+export async function approveAppSignIn(
+  challenge: string,
+): Promise<ActionResult<{ appUrl: string }>> {
+  const userId = await requireUserId();
+  if (!isChallenge(challenge)) return fail("Go back to the app and try signing in again.");
+  const code = await createSignInCode(userId, challenge);
+  return { ok: true, appUrl: `recipebox://signed-in?code=${encodeURIComponent(code)}` };
 }

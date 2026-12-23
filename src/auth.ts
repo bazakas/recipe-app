@@ -1,16 +1,10 @@
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
-import bcrypt from "bcryptjs";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/auth.config";
 import { claimAccountForGoogle } from "@/lib/account-linking";
-
-const credentialsSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
-});
+import { userFromPassword } from "@/lib/password-sign-in";
 
 const providers: NextAuthConfig["providers"] = [
   Credentials({
@@ -18,20 +12,7 @@ const providers: NextAuthConfig["providers"] = [
       email: { label: "Email", type: "email" },
       password: { label: "Password", type: "password" },
     },
-    authorize: async (credentials) => {
-      const parsed = credentialsSchema.safeParse(credentials);
-      if (!parsed.success) return null;
-
-      const user = await prisma.user.findUnique({
-        where: { email: parsed.data.email.toLowerCase() },
-      });
-      if (!user || !user.passwordHash) return null;
-
-      const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);
-      if (!ok) return null;
-
-      return { id: user.id, email: user.email, name: user.name };
-    },
+    authorize: (credentials) => userFromPassword(credentials),
   }),
 ];
 

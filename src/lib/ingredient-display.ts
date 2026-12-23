@@ -1,7 +1,6 @@
-import { computeCups, computeGrams, roundGrams } from "@/lib/convert";
+import { computeCups, computeGrams, roundGrams, type IngredientConversion } from "@/lib/convert";
 import type { Measure, ParsedIngredient, Substitute } from "@/lib/ingredient-parser";
 import { formatQuantity } from "@/lib/quantity";
-import type { IngredientConversion } from "@/lib/recipe-conversion";
 import { resolveSpecialMeasure } from "@/lib/special-measures";
 import { unitKind, unitLabel, type CanonicalUnit, type UnitKind } from "@/lib/units";
 
