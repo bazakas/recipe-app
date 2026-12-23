@@ -78,7 +78,6 @@ const ALIASES: Record<string, string | null> = {
   ricotta: "Cheese (Ricotta)",
   mascarpone: "Mascarpone cheese",
   "apple butter": null,
-  ginger: null, // could be ground or fresh, which differ by more than 2x
   "cocoa powder": "Cocoa (unsweetened)",
   "cacao powder": "Cocoa (unsweetened)",
   // Rolled and old-fashioned oats are the same thing; the chart's "Rolled" entry

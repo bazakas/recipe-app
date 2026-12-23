@@ -9,7 +9,7 @@ describe("splitIngredientLine", () => {
       ),
     ).toEqual([
       "2 teaspoons ground cinnamon",
-      "1/2 teaspoon ginger, use a mix of spices you like, optional",
+      "1/2 teaspoon ground ginger, use a mix of spices you like, optional",
       "1/2 teaspoon cardamom, use a mix of spices you like, optional",
       "1/2 teaspoon nutmeg, use a mix of spices you like, optional",
     ]);
@@ -28,6 +28,9 @@ describe("splitIngredientLine", () => {
     ["1 cup each milk and half and half", ["1 cup milk", "1 cup half-and-half"]],
     ["2 tsp cinnamon (plus 1/2 tsp nutmeg)", ["2 tsp cinnamon", "1/2 tsp nutmeg"]],
     ["2 tsp salt, plus 1 tsp each cumin and paprika", ["2 tsp salt", "1 tsp cumin", "1 tsp paprika"]],
+    ["2 tsp cinnamon (plus 1/2 tsp ginger)", ["2 tsp cinnamon", "1/2 tsp ground ginger"]],
+    ["1 tbsp each ginger and garlic", ["1 tbsp ginger", "1 tbsp garlic"]],
+    ["1 tsp each fresh ginger and nutmeg", ["1 tsp fresh ginger", "1 tsp nutmeg"]],
     ["1 cup flour (plus 1 tbsp sugar), sifted", ["1 cup flour, sifted", "1 tbsp sugar"]],
   ])("splits %s", (raw, expected) => {
     expect(splitIngredientLine(raw)).toEqual(expected);

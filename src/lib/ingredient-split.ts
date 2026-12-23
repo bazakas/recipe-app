@@ -129,7 +129,17 @@ function findPlusGroup(line: string): { start: number; end: number; inner: strin
   return { start: open.index!, end: i, inner: line.slice(innerStart, closed ? i - 1 : i) };
 }
 
+// Spices that are nearly always ground, so "ginger" listed with them is too.
+const GROUND_SPICE_RE = /\b(?:cinnamon|nutmeg|cardamom|allspice|mace)\b/i;
+const PLAIN_GINGER_RE = new RegExp(`^(${AMOUNT}\\s+(?:of\\s+)?)ginger(?=,|$)`, "i");
+
 export function splitIngredientLine(raw: string): string[] {
+  const lines = splitLine(raw);
+  if (lines.length < 2 || !lines.some((l) => GROUND_SPICE_RE.test(l))) return lines;
+  return lines.map((l) => l.replace(PLAIN_GINGER_RE, "$1ground ginger"));
+}
+
+function splitLine(raw: string): string[] {
   const line = normalizeFractionGlyphs(raw.trim());
 
   const group = findPlusGroup(line);
@@ -137,7 +147,7 @@ export function splitIngredientLine(raw: string): string[] {
     const extra = splitEach(group.inner) ?? splitOne(group.inner);
     if (extra) {
       const main = line.slice(0, group.start) + line.slice(group.end);
-      return [...splitIngredientLine(main), ...extra];
+      return [...splitLine(main), ...extra];
     }
     return [raw];
   }
