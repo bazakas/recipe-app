@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { currentUserId, requireUserId, getBookRole, canEdit, canManage, type Role } from "@/lib/authz";
+import { promoteToOwner, removeFromBook } from "@/lib/membership";
 import { scrapeRecipe, RecipeParseError } from "@/lib/recipe-parser";
 import { parseIngredient } from "@/lib/ingredient-parser";
 
@@ -38,7 +39,7 @@ export async function createBook(name: string): Promise<ActionResult<{ bookId: s
 export async function renameBook(bookId: string, name: string): Promise<ActionResult> {
   const userId = await requireUserId();
   if (!canManage(await getBookRole(userId, bookId)))
-    return fail("Only the owner can rename this book.");
+    return fail("Only an owner can rename this book.");
   const clean = name.trim();
   if (!clean) return fail("Give the book a name.");
 
@@ -55,7 +56,7 @@ export async function setBookCover(
 ): Promise<ActionResult> {
   const userId = await requireUserId();
   if (!canManage(await getBookRole(userId, bookId)))
-    return fail("Only the owner can change this book's photo.");
+    return fail("Only an owner can change this book's photo.");
 
   const clean = imageUrl.trim();
   if (clean && !/^https?:\/\//i.test(clean))
@@ -73,7 +74,7 @@ export async function setBookCover(
 export async function deleteBook(bookId: string): Promise<ActionResult> {
   const userId = await requireUserId();
   if (!canManage(await getBookRole(userId, bookId)))
-    return fail("Only the owner can delete this book.");
+    return fail("Only an owner can delete this book.");
 
   // Deletes the book and all its recipes (cascade). The home page handles the
   // case where this leaves the user with no books.
@@ -364,7 +365,7 @@ export async function createShareLink(
 ): Promise<ActionResult<{ token: string }>> {
   const userId = await requireUserId();
   if (!canManage(await getBookRole(userId, bookId)))
-    return fail("Only the owner can create share links.");
+    return fail("Only an owner can create share links.");
   const parsedRole = shareRoleSchema.safeParse(role);
   if (!parsedRole.success) return fail("Invalid role.");
 
@@ -384,7 +385,7 @@ export async function revokeShareLink(shareLinkId: string): Promise<ActionResult
   });
   if (!link) return fail("Link not found.");
   if (!canManage(await getBookRole(userId, link.bookId)))
-    return fail("Only the owner can revoke links.");
+    return fail("Only an owner can revoke links.");
 
   await prisma.shareLink.update({ where: { id: shareLinkId }, data: { revoked: true } });
   revalidatePath(`/books/${link.bookId}/share`);
@@ -418,38 +419,26 @@ export async function leaveOrRemoveMember(
   targetUserId: string,
 ): Promise<ActionResult> {
   const userId = await requireUserId();
-  const role = await getBookRole(userId, bookId);
-  if (!role) return fail("You're not a member of this book.");
-
-  const isSelf = targetUserId === userId;
-  if (!isSelf && !canManage(role))
-    return fail("Only the owner can remove members.");
-
-  const targetRole = await getBookRole(targetUserId, bookId);
-  if (!targetRole) return fail("That person isn't a member.");
-
-  // Protect the last owner.
-  if (targetRole === "owner") {
-    const ownerCount = await prisma.membership.count({
-      where: { bookId, role: "owner" },
-    });
-    if (ownerCount <= 1) {
-      const memberCount = await prisma.membership.count({ where: { bookId } });
-      if (memberCount > 1)
-        return fail("Make someone else an owner before leaving this shared book.");
-      // Last person in the book — delete the whole book.
-      await prisma.book.delete({ where: { id: bookId } });
-      revalidatePath("/");
-      return { ok: true };
-    }
+  const res = await removeFromBook(userId, bookId, targetUserId);
+  if (res.ok) {
+    revalidatePath("/");
+    revalidatePath(`/books/${bookId}/share`);
   }
+  return res;
+}
 
-  await prisma.membership.delete({
-    where: { userId_bookId: { userId: targetUserId, bookId } },
-  });
-  revalidatePath("/");
-  revalidatePath(`/books/${bookId}/share`);
-  return { ok: true };
+/** Make a member of the book a co-owner. */
+export async function makeOwner(
+  bookId: string,
+  targetUserId: string,
+): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const res = await promoteToOwner(userId, bookId, targetUserId);
+  if (res.ok) {
+    revalidatePath("/");
+    revalidatePath(`/books/${bookId}/share`);
+  }
+  return res;
 }
 
 /** Leave a book you're a member of (removes the current user's membership). */

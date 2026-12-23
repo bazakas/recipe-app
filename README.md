@@ -10,7 +10,8 @@ weight chart.
   `schema.org/Recipe` data and pulls out ingredients, steps, times, and image.
 - **Recipe book** — every recipe is saved automatically; delete any time.
 - **Shared books** — books work like a shared photo album. Invite people with a
-  revocable share link; everyone shares the same recipes. Roles are `owner` and
+  revocable share link; everyone shares the same recipes. Owners can make other
+  members owners too, and leave once someone else is one. Roles are `owner` and
   `member` today (a read-only `viewer` role can be added with no migration).
 - **Scaling** — pick a multiplier (½× … 3×) or step servings up/down; all
   amounts recompute live and render as clean fractions (¾, 1 ½).
