@@ -31,6 +31,7 @@ type Recipe = {
   totalTime: string | null;
   instructions: string[];
   notes: string | null;
+  tags: string[];
   addedBy: { name: string | null; email: string } | null;
   book: { id: string; name: string };
   role: string;
@@ -166,6 +167,21 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
           </span>
         )}
       </div>
+
+      {recipe.tags.length > 0 && (
+        <ul aria-label="Tags" className="mt-3 flex flex-wrap gap-1.5 no-print">
+          {recipe.tags.map((tag) => (
+            <li key={tag}>
+              <Link
+                href={`/books/${recipe.book.id}?tag=${encodeURIComponent(tag)}`}
+                className="block rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted hover:bg-surface-2"
+              >
+                {tag}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {/* Controls */}
       <div className="mt-5 flex flex-col gap-3 no-print">

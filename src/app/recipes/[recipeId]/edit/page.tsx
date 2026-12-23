@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/auth";
-import { getUserBooks, getRecipeForUser } from "@/lib/data";
+import { getUserBooks, getUserTags, getRecipeForUser } from "@/lib/data";
 import { AppHeader } from "@/components/AppHeader";
 import { ManualRecipeForm, type RecipeFormValues } from "@/components/ManualRecipeForm";
 
@@ -15,7 +15,7 @@ export default async function EditRecipePage({
   if (!recipe) notFound();
   if (recipe.role === "viewer") redirect(`/recipes/${recipeId}`);
 
-  const books = await getUserBooks();
+  const [books, tagSuggestions] = await Promise.all([getUserBooks(), getUserTags()]);
   const userLabel = session?.user?.name || session?.user?.email || "You";
 
   const initial: RecipeFormValues = {
@@ -28,6 +28,7 @@ export default async function EditRecipePage({
     ingredients: recipe.ingredientLines.join("\n"),
     instructions: recipe.instructions.join("\n"),
     notes: recipe.notes ?? "",
+    tags: recipe.tags.join(", "),
   };
 
   return (
@@ -43,7 +44,12 @@ export default async function EditRecipePage({
             Edits are saved to your copy — the original link stays untouched.
           </p>
         )}
-        <ManualRecipeForm bookId={recipe.book.id} recipeId={recipeId} initial={initial} />
+        <ManualRecipeForm
+          bookId={recipe.book.id}
+          recipeId={recipeId}
+          initial={initial}
+          tagSuggestions={tagSuggestions}
+        />
       </main>
     </>
   );

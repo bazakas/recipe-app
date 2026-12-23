@@ -9,6 +9,7 @@ import { currentUserId, requireUserId, getBookRole, canEdit, canManage, type Rol
 import { promoteToOwner, removeFromBook } from "@/lib/membership";
 import { scrapeRecipe, RecipeParseError } from "@/lib/recipe-parser";
 import { parseIngredient } from "@/lib/ingredient-parser";
+import { mergeTags, parseTags } from "@/lib/tags";
 
 export type ActionResult<T = unknown> =
   | ({ ok: true } & T)
@@ -151,6 +152,7 @@ const manualRecipeSchema = z.object({
   ingredients: z.string().max(20000), // one per line
   instructions: z.string().max(50000), // one step per line
   notes: z.string().trim().max(10000).optional(),
+  tags: z.string().max(2000).optional(), // comma-separated
 });
 
 export type ManualRecipeInput = z.input<typeof manualRecipeSchema>;
@@ -199,6 +201,7 @@ export async function addManualRecipe(
       totalTime: data.totalTime || null,
       instructions: instructionLines,
       notes: data.notes || null,
+      tags: parseTags(data.tags ?? ""),
       ingredients: {
         create: ingredientLines.map((raw, i) => {
           const p = parseIngredient(raw);
@@ -227,7 +230,7 @@ export async function updateRecipe(
   const userId = await requireUserId();
   const existing = await prisma.recipe.findUnique({
     where: { id: recipeId },
-    select: { bookId: true },
+    include: { ingredients: { orderBy: { order: "asc" } } },
   });
   if (!existing) return fail("Recipe not found.");
   if (!canEdit(await getBookRole(userId, existing.bookId)))
@@ -253,6 +256,31 @@ export async function updateRecipe(
     data.imageUrl && /^https?:\/\//i.test(data.imageUrl) ? data.imageUrl : null;
   const servingsNum = data.servings ? Number(data.servings.match(/\d+(\.\d+)?/)?.[0]) : NaN;
 
+  // Tags are for organizing, so changing them doesn't make a recipe "modified".
+  const before = [
+    existing.title,
+    existing.imageUrl,
+    existing.servingsText ?? (existing.servings != null ? String(existing.servings) : null),
+    existing.prepTime,
+    existing.cookTime,
+    existing.totalTime,
+    existing.instructions,
+    existing.notes,
+    existing.ingredients.map((i) => i.raw),
+  ];
+  const after = [
+    data.title,
+    imageUrl,
+    data.servings || null,
+    data.prepTime || null,
+    data.cookTime || null,
+    data.totalTime || null,
+    instructionLines,
+    data.notes || null,
+    ingredientLines,
+  ];
+  const changed = JSON.stringify(before) !== JSON.stringify(after);
+
   await prisma.recipe.update({
     where: { id: recipeId },
     data: {
@@ -265,7 +293,8 @@ export async function updateRecipe(
       totalTime: data.totalTime || null,
       instructions: instructionLines,
       notes: data.notes || null,
-      modified: true, // flag so imported recipes show "modified from" the source
+      tags: data.tags === undefined ? undefined : parseTags(data.tags),
+      modified: existing.modified || changed, // flag so imported recipes show "modified from" the source
       ingredients: {
         deleteMany: {},
         create: ingredientLines.map((raw, i) => {
@@ -308,13 +337,38 @@ export async function deleteRecipe(recipeId: string): Promise<ActionResult<{ boo
 async function loadEditableRecipes(userId: string, recipeIds: string[]) {
   const recipes = await prisma.recipe.findMany({
     where: { id: { in: recipeIds } },
-    select: { id: true, bookId: true },
+    select: { id: true, bookId: true, tags: true },
   });
   const bookIds = [...new Set(recipes.map((r) => r.bookId))];
   for (const bookId of bookIds) {
     if (!canEdit(await getBookRole(userId, bookId))) return null;
   }
   return { recipes, bookIds };
+}
+
+/** Add tags to several recipes, keeping the ones they have. */
+export async function tagRecipes(
+  recipeIds: string[],
+  text: string,
+): Promise<ActionResult<{ count: number }>> {
+  const userId = await requireUserId();
+  const added = parseTags(text);
+  if (recipeIds.length === 0) return fail("No recipes selected.");
+  if (added.length === 0) return fail("Type or choose at least one tag.");
+
+  const loaded = await loadEditableRecipes(userId, recipeIds);
+  if (!loaded) return fail("You don't have permission to tag these recipes.");
+
+  await prisma.$transaction(
+    loaded.recipes.map((r) =>
+      prisma.recipe.update({
+        where: { id: r.id },
+        data: { tags: mergeTags(r.tags, added) },
+      }),
+    ),
+  );
+  for (const bookId of loaded.bookIds) revalidatePath(`/books/${bookId}`);
+  return { ok: true, count: loaded.recipes.length };
 }
 
 export async function moveRecipes(

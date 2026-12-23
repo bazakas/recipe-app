@@ -1,6 +1,6 @@
 /** Searches saved recipes. (lib/recipe-search.ts searches the web.) */
 
-export type Searchable = { title: string; notes: string | null; ingredients: string[] };
+export type Searchable = { title: string; notes: string | null; ingredients: string[]; tags: string[] };
 
 /** The search text from a page's `?q=`. */
 export function queryParam(q: string | string[] | undefined): string {
@@ -28,8 +28,8 @@ function forms(word: string): string[] {
 }
 
 /**
- * The recipes that contain every word of the query, in the title, ingredients
- * or notes. Words match from their start, so "rice" doesn't find "licorice".
+ * The recipes that contain every word of the query, in the title, ingredients,
+ * tags or notes. Words match from their start, so "rice" doesn't find "licorice".
  * Title matches come first; otherwise the order is kept.
  */
 export function searchRecipes<T extends Searchable>(recipes: T[], query: string): T[] {
@@ -46,7 +46,7 @@ export function searchRecipes<T extends Searchable>(recipes: T[], query: string)
       inTitle.push(recipe);
       continue;
     }
-    const all = [...title, ...words([recipe.notes ?? "", ...recipe.ingredients].join(" "))];
+    const all = [...title, ...words([recipe.notes ?? "", ...recipe.tags, ...recipe.ingredients].join(" "))];
     if (terms.every((term) => has(all, term))) elsewhere.push(recipe);
   }
   return [...inTitle, ...elsewhere];

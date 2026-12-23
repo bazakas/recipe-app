@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
-import { getUserBooks, getBookWithRecipes } from "@/lib/data";
+import { getUserBooks, getUserTags, getBookWithRecipes } from "@/lib/data";
 import { queryParam } from "@/lib/library-search";
 import { AppHeader } from "@/components/AppHeader";
 import { RecipeLibrary } from "@/components/RecipeLibrary";
@@ -13,14 +13,18 @@ export default async function BookPage({
   searchParams,
 }: {
   params: Promise<{ bookId: string }>;
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; tag?: string | string[] }>;
 }) {
   const { bookId } = await params;
-  const query = queryParam((await searchParams).q);
-  const [session, books, book] = await Promise.all([
+  const { q, tag: tagParam } = await searchParams;
+  const query = queryParam(q);
+  const tag = queryParam(tagParam);
+  const filtered = Boolean(query || tag);
+  const [session, books, tagSuggestions, book] = await Promise.all([
     auth(),
     getUserBooks(),
-    getBookWithRecipes(bookId, query),
+    getUserTags(),
+    getBookWithRecipes(bookId, { query, tag }),
   ]);
   if (!book) notFound();
 
@@ -35,12 +39,12 @@ export default async function BookPage({
           <div>
             <h1 className="font-title text-3xl">{book.name}</h1>
             <p className="mt-1 text-sm text-muted">
-              {query && `${book.recipes.length} of `}
+              {filtered && `${book.recipes.length} of `}
               {book.recipeCount} {book.recipeCount === 1 ? "recipe" : "recipes"}
-              {query && (
+              {filtered && (
                 <>
-                  {" "}
-                  for “{query}” ·{" "}
+                  {tag && ` tagged “${tag}”`}
+                  {query && ` for “${query}”`} ·{" "}
                   <Link href={`/books/${bookId}`} className="text-accent hover:underline">
                     Clear
                   </Link>
@@ -53,7 +57,31 @@ export default async function BookPage({
               action={`/books/${bookId}`}
               label={`Search ${book.name}`}
               query={query}
+              tag={tag}
             />
+          )}
+          {book.tags.length > 0 && (
+            <nav aria-label="Filter by tag" className="flex w-full flex-wrap gap-1.5">
+              {book.tags.map((t) => {
+                const params = new URLSearchParams();
+                if (query) params.set("q", query);
+                if (t !== tag) params.set("tag", t); // tap again to clear
+                return (
+                  <Link
+                    key={t}
+                    href={`/books/${bookId}${params.size ? `?${params}` : ""}`}
+                    aria-current={t === tag ? "true" : undefined}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                      t === tag
+                        ? "border-accent bg-accent text-accent-fg"
+                        : "border-line bg-surface text-muted hover:bg-surface-2"
+                    }`}
+                  >
+                    {t}
+                  </Link>
+                );
+              })}
+            </nav>
           )}
         </div>
 
@@ -62,18 +90,21 @@ export default async function BookPage({
         ) : book.recipes.length === 0 ? (
           <p className="text-sm text-muted">
             Nothing in this book matches.{" "}
-            <Link
-              href={`/search?q=${encodeURIComponent(query)}`}
-              className="text-accent hover:underline"
-            >
-              Search all your books
-            </Link>
+            {query && (
+              <Link
+                href={`/search?q=${encodeURIComponent(query)}`}
+                className="text-accent hover:underline"
+              >
+                Search all your books
+              </Link>
+            )}
           </p>
         ) : (
           <RecipeLibrary
-            key={query} // drop any selection when the list changes
+            key={`${tag}/${query}`} // drop any selection when the list changes
             currentBookId={bookId}
             canEdit={canEdit}
+            tagSuggestions={tagSuggestions}
             books={books.map((b) => ({ id: b.id, name: b.name, role: b.role }))}
             recipes={book.recipes}
           />
