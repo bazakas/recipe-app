@@ -39,7 +39,9 @@ tell me the URL and I'll push. (Or I can walk you through `git push`.)
    | `AUTH_GOOGLE_SECRET` | your Google OAuth client secret |
 
    (`AUTH_URL` is auto-detected on Vercel thanks to `trustHost`.)
-4. Click **Deploy**. The build runs `prisma migrate deploy` (production
+4. `vercel.json` runs the app in `pdx1` (Oregon), beside the Neon database in
+   `us-west-2`. Keep the two together: every page makes several database trips.
+5. Click **Deploy**. The build runs `prisma migrate deploy` (production
    only, so preview builds never touch a database) and then `next build`.
 
 ## 4. Point Google OAuth at the live URL — [you]

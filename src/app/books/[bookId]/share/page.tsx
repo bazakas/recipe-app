@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
+import { getSession } from "@/lib/authz";
 import { getUserBooks, getBookMembers, getBookWithRecipes } from "@/lib/data";
 import { AppHeader } from "@/components/AppHeader";
 import { SharePanel } from "@/components/SharePanel";
@@ -11,7 +11,7 @@ export default async function SharePage({
 }) {
   const { bookId } = await params;
   const [session, books, data, book] = await Promise.all([
-    auth(),
+    getSession(),
     getUserBooks(),
     getBookMembers(bookId),
     getBookWithRecipes(bookId),

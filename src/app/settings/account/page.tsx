@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
+import { getSession } from "@/lib/authz";
 import { getUserBooks, getAccountProfile } from "@/lib/data";
 import { photoUploadsEnabled } from "@/lib/photo-store";
 import { AppHeader } from "@/components/AppHeader";
@@ -7,7 +7,7 @@ import { AccountSettings } from "@/components/AccountSettings";
 
 export default async function AccountSettingsPage() {
   const [session, books, profile] = await Promise.all([
-    auth(),
+    getSession(),
     getUserBooks(),
     getAccountProfile(),
   ]);

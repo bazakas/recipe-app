@@ -1,11 +1,11 @@
-import { auth } from "@/auth";
+import { getSession } from "@/lib/authz";
 import { getUserBooks, getCustomWeights } from "@/lib/data";
 import { AppHeader } from "@/components/AppHeader";
 import { CustomWeightsManager } from "@/components/CustomWeightsManager";
 
 export default async function WeightsPage() {
   const [session, books, weights] = await Promise.all([
-    auth(),
+    getSession(),
     getUserBooks(),
     getCustomWeights(),
   ]);
