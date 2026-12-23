@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { getUserBooks } from "@/lib/data";
+import { photoUploadsEnabled } from "@/lib/photo-store";
 import { AppHeader } from "@/components/AppHeader";
 import { BookCard } from "@/components/BookCard";
 import { RecipeSearchBox } from "@/components/RecipeSearchBox";
@@ -23,7 +24,7 @@ export default async function Home() {
 
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {books.map((b) => (
-            <BookCard key={b.id} book={b} />
+            <BookCard key={b.id} book={b} canUpload={photoUploadsEnabled()} />
           ))}
 
           <CreateBookCard />

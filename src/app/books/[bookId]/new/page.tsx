@@ -3,6 +3,7 @@ import Link from "next/link";
 import { auth } from "@/auth";
 import { getUserBooks, getUserTags } from "@/lib/data";
 import { getBookRole, canEdit } from "@/lib/authz";
+import { photoUploadsEnabled } from "@/lib/photo-store";
 import { AppHeader } from "@/components/AppHeader";
 import { ManualRecipeForm } from "@/components/ManualRecipeForm";
 
@@ -37,7 +38,11 @@ export default async function NewRecipePage({
           Type it out yourself. It scales and converts to grams just like an imported
           recipe.
         </p>
-        <ManualRecipeForm bookId={bookId} tagSuggestions={tagSuggestions} />
+        <ManualRecipeForm
+          bookId={bookId}
+          tagSuggestions={tagSuggestions}
+          canUpload={photoUploadsEnabled()}
+        />
       </main>
     </>
   );

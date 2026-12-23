@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/auth";
 import { getUserBooks, getUserTags, getRecipeForUser } from "@/lib/data";
+import { photoUploadsEnabled } from "@/lib/photo-store";
 import { AppHeader } from "@/components/AppHeader";
 import { ManualRecipeForm, type RecipeFormValues } from "@/components/ManualRecipeForm";
 
@@ -49,6 +50,7 @@ export default async function EditRecipePage({
           recipeId={recipeId}
           initial={initial}
           tagSuggestions={tagSuggestions}
+          canUpload={photoUploadsEnabled()}
         />
       </main>
     </>

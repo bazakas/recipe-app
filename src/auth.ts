@@ -80,9 +80,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // End sessions that were signed out everywhere, or whose user is gone.
         const dbUser = await prisma.user.findUnique({
           where: { id: token.id as string },
-          select: { sessionVersion: true },
+          select: { sessionVersion: true, image: true },
         });
-        if (dbUser?.sessionVersion !== (token.sessionVersion ?? 0)) return null;
+        if (!dbUser || dbUser.sessionVersion !== (token.sessionVersion ?? 0)) return null;
+        // Replacing an uploaded picture deletes the old one, so other devices
+        // need the new address.
+        token.picture = dbUser.image;
       }
       // Client-side session.update({ name, image }) after a profile change.
       if (trigger === "update" && session) {

@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PromptDialog } from "@/components/PromptDialog";
 import { BookCoverDialog } from "@/components/BookCoverDialog";
 import { CardMenu } from "@/components/CardMenu";
+import { uploadPhoto, type PhotoValue } from "@/lib/photo-upload";
 
 export type BookCardData = {
   id: string;
@@ -19,7 +20,7 @@ export type BookCardData = {
   fallbackImage?: string | null;
 };
 
-export function BookCard({ book }: { book: BookCardData }) {
+export function BookCard({ book, canUpload }: { book: BookCardData; canUpload: boolean }) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
@@ -59,9 +60,17 @@ export function BookCard({ book }: { book: BookCardData }) {
     }
   }
 
-  async function onSaveCover(url: string) {
+  async function onSaveCover(photo: PhotoValue) {
     setPending(true);
     setError(null);
+    let url: string;
+    try {
+      url = await uploadPhoto(photo);
+    } catch (err) {
+      setError((err as Error).message);
+      setPending(false);
+      return;
+    }
     const res = await setBookCover(book.id, url);
     setPending(false);
     if (res.ok) {
@@ -174,7 +183,7 @@ export function BookCard({ book }: { book: BookCardData }) {
       <BookCoverDialog
         open={coverOpen}
         initialValue={book.coverImage ?? ""}
-        hasCustomCover={Boolean(book.coverImage)}
+        canUpload={canUpload}
         pending={pending}
         error={error}
         onConfirm={onSaveCover}

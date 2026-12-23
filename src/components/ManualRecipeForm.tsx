@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { addManualRecipe, updateRecipe } from "@/lib/actions";
 import { TagField } from "@/components/TagField";
+import { PhotoField, photoPreview } from "@/components/PhotoField";
+import { uploadPhoto, type PhotoValue } from "@/lib/photo-upload";
 
 export type RecipeFormValues = {
   title: string;
@@ -36,15 +38,18 @@ export function ManualRecipeForm({
   recipeId,
   initial,
   tagSuggestions,
+  canUpload,
 }: {
   bookId: string;
   recipeId?: string; // present → edit mode
   initial?: RecipeFormValues;
   tagSuggestions: string[];
+  canUpload: boolean;
 }) {
   const router = useRouter();
   const isEdit = Boolean(recipeId);
   const [form, setForm] = useState<RecipeFormValues>(initial ?? EMPTY);
+  const [photo, setPhoto] = useState<PhotoValue>(form.imageUrl);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,13 +57,25 @@ export function ManualRecipeForm({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
+  const preview = photoPreview(photo);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setPending(true);
     setError(null);
+    let imageUrl: string;
+    try {
+      imageUrl = await uploadPhoto(photo);
+    } catch (err) {
+      setError((err as Error).message);
+      setPending(false);
+      return;
+    }
+    setPhoto(imageUrl); // so saving again after an error doesn't upload twice
+    const values = { ...form, imageUrl };
     const res = isEdit
-      ? await updateRecipe(recipeId!, form)
-      : await addManualRecipe(bookId, form);
+      ? await updateRecipe(recipeId!, values)
+      : await addManualRecipe(bookId, values);
     setPending(false);
     if (res.ok) {
       router.push(`/recipes/${res.recipeId}`);
@@ -115,14 +132,25 @@ export function ManualRecipeForm({
         </Field>
       </div>
 
-      <Field label="Image URL (optional)">
-        <input
-          value={form.imageUrl}
-          onChange={(e) => set("imageUrl", e.target.value)}
-          placeholder="https://…"
-          className="field-input"
-        />
-      </Field>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        {preview && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={preview}
+            alt="Photo preview"
+            className="aspect-[16/9] w-full rounded-xl border border-line object-cover sm:w-56"
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <PhotoField
+            label="Photo (optional)"
+            value={photo}
+            onChange={setPhoto}
+            canUpload={canUpload}
+            disabled={pending}
+          />
+        </div>
+      </div>
 
       <Field
         label="Ingredients"

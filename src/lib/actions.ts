@@ -10,6 +10,7 @@ import { promoteToOwner, removeFromBook } from "@/lib/membership";
 import { scrapeRecipe, RecipeParseError } from "@/lib/recipe-parser";
 import { parseIngredient } from "@/lib/ingredient-parser";
 import { mergeTags, parseTags } from "@/lib/tags";
+import { deleteUnusedPhotos } from "@/lib/photo-store";
 
 export type ActionResult<T = unknown> =
   | ({ ok: true } & T)
@@ -63,10 +64,15 @@ export async function setBookCover(
   if (clean && !/^https?:\/\//i.test(clean))
     return fail("Enter a full image link starting with http:// or https://");
 
+  const before = await prisma.book.findUnique({
+    where: { id: bookId },
+    select: { coverImage: true },
+  });
   await prisma.book.update({
     where: { id: bookId },
     data: { coverImage: clean || null },
   });
+  await deleteUnusedPhotos([before?.coverImage]);
   revalidatePath("/");
   revalidatePath(`/books/${bookId}`);
   return { ok: true };
@@ -79,7 +85,12 @@ export async function deleteBook(bookId: string): Promise<ActionResult> {
 
   // Deletes the book and all its recipes (cascade). The home page handles the
   // case where this leaves the user with no books.
+  const book = await prisma.book.findUnique({
+    where: { id: bookId },
+    select: { coverImage: true, recipes: { select: { imageUrl: true } } },
+  });
   await prisma.book.delete({ where: { id: bookId } });
+  await deleteUnusedPhotos([book?.coverImage, ...(book?.recipes ?? []).map((r) => r.imageUrl)]);
   revalidatePath("/");
   return { ok: true };
 }
@@ -313,6 +324,8 @@ export async function updateRecipe(
     },
   });
 
+  await deleteUnusedPhotos([existing.imageUrl]);
+
   revalidatePath(`/recipes/${recipeId}`);
   revalidatePath(`/books/${existing.bookId}`);
   return { ok: true, recipeId };
@@ -322,13 +335,14 @@ export async function deleteRecipe(recipeId: string): Promise<ActionResult<{ boo
   const userId = await requireUserId();
   const recipe = await prisma.recipe.findUnique({
     where: { id: recipeId },
-    select: { bookId: true },
+    select: { bookId: true, imageUrl: true },
   });
   if (!recipe) return fail("Recipe not found.");
   if (!canEdit(await getBookRole(userId, recipe.bookId)))
     return fail("You don't have permission to delete this recipe.");
 
   await prisma.recipe.delete({ where: { id: recipeId } });
+  await deleteUnusedPhotos([recipe.imageUrl]);
   revalidatePath(`/books/${recipe.bookId}`);
   return { ok: true, bookId: recipe.bookId };
 }
@@ -337,7 +351,7 @@ export async function deleteRecipe(recipeId: string): Promise<ActionResult<{ boo
 async function loadEditableRecipes(userId: string, recipeIds: string[]) {
   const recipes = await prisma.recipe.findMany({
     where: { id: { in: recipeIds } },
-    select: { id: true, bookId: true, tags: true },
+    select: { id: true, bookId: true, tags: true, imageUrl: true },
   });
   const bookIds = [...new Set(recipes.map((r) => r.bookId))];
   for (const bookId of bookIds) {
@@ -404,6 +418,7 @@ export async function deleteRecipes(
   if (!loaded) return fail("You don't have permission to delete these recipes.");
 
   const res = await prisma.recipe.deleteMany({ where: { id: { in: recipeIds } } });
+  await deleteUnusedPhotos(loaded.recipes.map((r) => r.imageUrl));
   for (const bookId of loaded.bookIds) revalidatePath(`/books/${bookId}`);
   revalidatePath("/");
   return { ok: true, count: res.count };
@@ -542,10 +557,15 @@ export async function updateProfile(
   // Only accept a valid http(s) image URL; ignore anything else.
   const imageUrl = image.trim() && /^https?:\/\//i.test(image.trim()) ? image.trim() : null;
 
+  const before = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { image: true },
+  });
   await prisma.user.update({
     where: { id: userId },
     data: { name: cleanName, image: imageUrl },
   });
+  await deleteUnusedPhotos([before?.image]);
   revalidatePath("/");
   return { ok: true, name: cleanName, image: imageUrl };
 }

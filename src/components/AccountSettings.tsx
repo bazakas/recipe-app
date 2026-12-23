@@ -5,20 +5,24 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { updateProfile, changePassword } from "@/lib/actions";
 import { ThemeChooser } from "@/components/ThemeChooser";
+import { PhotoField, photoPreview } from "@/components/PhotoField";
+import { uploadPhoto, type PhotoValue } from "@/lib/photo-upload";
 
 type Msg = { type: "ok" | "err"; text: string } | null;
 
 export function AccountSettings({
   initial,
+  canUpload,
 }: {
   initial: { name: string; email: string; image: string; hasPassword: boolean };
+  canUpload: boolean;
 }) {
   const router = useRouter();
   const { update } = useSession();
 
   // Profile
   const [name, setName] = useState(initial.name);
-  const [image, setImage] = useState(initial.image);
+  const [image, setImage] = useState<PhotoValue>(initial.image);
   const [profilePending, setProfilePending] = useState(false);
   const [profileMsg, setProfileMsg] = useState<Msg>(null);
 
@@ -29,14 +33,23 @@ export function AccountSettings({
   const [pwPending, setPwPending] = useState(false);
   const [pwMsg, setPwMsg] = useState<Msg>(null);
 
-  const previewImage = /^https?:\/\//i.test(image.trim()) ? image.trim() : null;
+  const previewImage = photoPreview(image);
   const initialLetter = (name || initial.email).charAt(0).toUpperCase();
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     setProfilePending(true);
     setProfileMsg(null);
-    const res = await updateProfile(name, image);
+    let imageUrl: string;
+    try {
+      imageUrl = await uploadPhoto(image);
+    } catch (err) {
+      setProfileMsg({ type: "err", text: (err as Error).message });
+      setProfilePending(false);
+      return;
+    }
+    setImage(imageUrl); // so saving again doesn't upload twice
+    const res = await updateProfile(name, imageUrl);
     setProfilePending(false);
     if (res.ok) {
       await update({ name: res.name, image: res.image });
@@ -101,18 +114,14 @@ export function AccountSettings({
             />
           </label>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="label-caps">Profile picture URL</span>
-            <input
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-              placeholder="https://…"
-              className="field-input"
-            />
-            <span className="text-xs text-muted">
-              Paste a link to an image. Leave blank to use your initial.
-            </span>
-          </label>
+          <PhotoField
+            label="Profile picture"
+            value={image}
+            onChange={setImage}
+            canUpload={canUpload}
+            disabled={profilePending}
+            hint="With none, your initial is shown."
+          />
 
           {profileMsg && (
             <p className={`text-sm ${profileMsg.type === "ok" ? "text-accent" : "text-hot"}`}>

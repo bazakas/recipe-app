@@ -16,6 +16,9 @@ weight chart.
 - **Search** — find recipes by title, ingredient, tag or note, in one book or all of them.
 - **Tags** — label recipes ("weeknight", "dessert") one at a time or in bulk, then filter
   a book by tag. Tags are shared with everyone in the book.
+- **Photos** — choose a photo from your phone or computer for a recipe, a book cover or
+  your profile, or paste an image link. Uploads are shrunk in the browser, which also
+  drops location data, and deleted once nothing uses them.
 - **Scaling** — pick a multiplier (½× … 3×) or step servings up/down; all
   amounts recompute live and render as clean fractions (¾, 1 ½).
 - **Amounts under each step** — every step lists how much of each ingredient it
@@ -32,6 +35,8 @@ weight chart.
 
 - Next.js (App Router) + TypeScript + Tailwind CSS v4
 - Prisma 6 ORM — SQLite for local dev (swap to Postgres for deploy)
+- Vercel Blob for uploaded photos: connect a **public** Blob store to the Vercel project,
+  then redeploy. Without one, only image links are offered.
 - Auth.js v5 (email + password and Google sign-in, JWT sessions)
 
 Sign up with Google is enabled. The first Google sign-in creates the user and their 
