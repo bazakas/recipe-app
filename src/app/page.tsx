@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { getUserBooks } from "@/lib/data";
 import { AppHeader } from "@/components/AppHeader";
 import { BookCard } from "@/components/BookCard";
+import { RecipeSearchBox } from "@/components/RecipeSearchBox";
 import { CreateBookCard } from "@/components/CreateBookCard";
 
 export default async function Home() {
@@ -16,6 +17,9 @@ export default async function Home() {
         <p className="mt-1 text-sm text-muted">
           {books.length} {books.length === 1 ? "book" : "books"} · open one to see its recipes
         </p>
+        <div className="mt-5">
+          <RecipeSearchBox action="/search" label="Search all your recipes" />
+        </div>
 
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {books.map((b) => (

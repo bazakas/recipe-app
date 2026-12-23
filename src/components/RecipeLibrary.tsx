@@ -14,7 +14,7 @@ export type LibraryRecipe = {
   imageUrl: string | null;
   totalTime: string | null;
   servingsText: string | null;
-  _count: { ingredients: number };
+  ingredientCount: number;
 };
 
 type BookRef = { id: string; name: string; role: string };
@@ -209,7 +209,7 @@ export function RecipeLibrary({
                 <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                   {r.totalTime && <span>⏱ {r.totalTime}</span>}
                   {r.servingsText && <span>🍽 {r.servingsText}</span>}
-                  <span>{r._count.ingredients} ingredients</span>
+                  <span>{r.ingredientCount} ingredients</span>
                 </p>
               </div>
             </div>
