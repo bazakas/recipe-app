@@ -25,7 +25,7 @@ export default async function EditRecipePage({
     cookTime: recipe.cookTime ?? "",
     totalTime: recipe.totalTime ?? "",
     imageUrl: recipe.imageUrl ?? "",
-    ingredients: recipe.ingredients.map((i) => i.raw).join("\n"),
+    ingredients: recipe.ingredientLines.join("\n"),
     instructions: recipe.instructions.join("\n"),
     notes: recipe.notes ?? "",
   };
