@@ -57,22 +57,24 @@ export function AppHeader({
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur no-print">
-      <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-4">
+    // The blur sits on a pseudo-element: on the header itself it would trap the
+    // full-screen dialogs and menu overlays inside the header.
+    <header className="sticky top-0 z-40 border-b border-line no-print before:absolute before:inset-0 before:-z-10 before:bg-surface/90 before:backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4 sm:gap-3">
         <Link href="/" className="font-title text-lg font-semibold shrink-0 hover:opacity-75">
           Recipe&nbsp;Box
         </Link>
 
         {/* Quick book switcher (only when viewing a book) */}
         {active && (
-          <div className="relative">
+          <div className="min-w-0 sm:relative">
             <button
               onClick={() => setSwitcherOpen((v) => !v)}
-              className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-2"
+              className="flex w-full min-w-0 items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm font-medium hover:bg-surface-2 sm:px-3"
               aria-haspopup="menu"
               aria-expanded={switcherOpen}
             >
-              <span className="h-2.5 w-2.5 rounded-sm bg-accent" />
+              <span className="hidden h-2.5 w-2.5 shrink-0 rounded-sm bg-accent sm:block" />
               <span className="max-w-[9rem] truncate">{active.name}</span>
               <span className="text-xs text-muted">▾</span>
             </button>
@@ -80,7 +82,7 @@ export function AppHeader({
             {switcherOpen && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setSwitcherOpen(false)} />
-                <div className="absolute left-0 top-full z-20 mt-1.5 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-[var(--shadow)]">
+                <div className="absolute inset-x-4 top-full z-20 mt-1.5 rounded-xl sm:inset-x-auto sm:left-0 sm:w-64 border border-line bg-surface p-1.5 shadow-[var(--shadow)]">
                   <p className="label-caps px-2.5 py-1.5">Your books</p>
                   {books.map((b) => (
                     <Link
@@ -126,11 +128,12 @@ export function AppHeader({
           </div>
         )}
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {active && (
             <button
               onClick={() => setShareOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-2"
+              aria-label="Share"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-sm font-medium hover:bg-surface-2 sm:px-3"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="18" cy="5" r="3" />
@@ -144,12 +147,16 @@ export function AppHeader({
           {active && canEditActive && (
             <button
               onClick={() => setAddOpen(true)}
-              className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-accent-fg"
+              aria-label="Add recipe"
+              className="h-9 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg"
             >
-              + Add recipe
+              +<span className="hidden sm:inline"> Add recipe</span>
             </button>
           )}
-          <ThemeToggle />
+          {/* No room on phones beside the book controls; it's also in settings. */}
+          <div className={active ? "hidden sm:block" : undefined}>
+            <ThemeToggle />
+          </div>
           <div className="relative">
             <button
               onClick={() => setMenuOpen((v) => !v)}

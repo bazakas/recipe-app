@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { joinByToken } from "@/lib/actions";
+import { authHref } from "@/lib/return-path";
 
 export function JoinButton({ token }: { token: string }) {
   const router = useRouter();
@@ -14,8 +15,11 @@ export function JoinButton({ token }: { token: string }) {
     setError(null);
     const res = await joinByToken(token);
     if (res.ok) {
+      // No router.refresh() here: straight after push() it can cancel the
+      // navigation. joinByToken revalidates when membership changes.
       router.push(`/books/${res.bookId}`);
-      router.refresh();
+    } else if ("signedOut" in res) {
+      router.push(authHref("/login", `/join/${encodeURIComponent(token)}`));
     } else {
       setError(res.error);
       setPending(false);

@@ -1,14 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
 import { GoogleButton } from "@/components/GoogleButton";
+import { authHref, returnPath } from "@/lib/return-path";
 
 export default function SignupPage() {
+  return (
+    <Suspense>
+      <SignupForm />
+    </Suspense>
+  );
+}
+
+function SignupForm() {
   const router = useRouter();
+  const returnTo = returnPath(useSearchParams().get("callbackUrl"));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,7 +43,7 @@ export default function SignupPage() {
     // Auto sign-in after successful signup.
     await signIn("credentials", { email, password, redirect: false });
     setPending(false);
-    router.push("/");
+    router.push(returnTo);
     router.refresh();
   }
 
@@ -83,10 +93,10 @@ export default function SignupPage() {
           {pending ? "Creating…" : "Create account"}
         </button>
       </form>
-      <GoogleButton callbackUrl="/" />
+      <GoogleButton callbackUrl={returnTo} />
       <p className="mt-6 text-sm text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="font-semibold text-accent underline-offset-2 hover:underline">
+        <Link href={authHref("/login", returnTo)} className="font-semibold text-accent underline-offset-2 hover:underline">
           Sign in
         </Link>
       </p>

@@ -129,7 +129,7 @@ export function SharePanel({
                     readOnly
                     value={linkUrl(l.token)}
                     onFocus={(e) => e.currentTarget.select()}
-                    className="flex-1 bg-transparent text-sm text-muted outline-none"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-muted outline-none"
                   />
                   <button
                     onClick={() => onRevoke(l.id)}

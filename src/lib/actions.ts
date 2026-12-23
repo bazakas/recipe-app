@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireUserId, getBookRole, canEdit, canManage, type Role } from "@/lib/authz";
+import { currentUserId, requireUserId, getBookRole, canEdit, canManage, type Role } from "@/lib/authz";
 import { scrapeRecipe, RecipeParseError } from "@/lib/recipe-parser";
 import { parseIngredient } from "@/lib/ingredient-parser";
 
@@ -391,8 +391,12 @@ export async function revokeShareLink(shareLinkId: string): Promise<ActionResult
   return { ok: true };
 }
 
-export async function joinByToken(token: string): Promise<ActionResult<{ bookId: string }>> {
-  const userId = await requireUserId();
+export async function joinByToken(
+  token: string,
+): Promise<ActionResult<{ bookId: string }> | { ok: false; signedOut: true }> {
+  // The caller sends signed-out people to /login, so the invite isn't lost.
+  const userId = await currentUserId();
+  if (!userId) return { ok: false, signedOut: true };
   const link = await prisma.shareLink.findUnique({ where: { token } });
   if (!link || link.revoked) return fail("This invite link is no longer valid.");
   if (link.expiresAt && link.expiresAt < new Date())
