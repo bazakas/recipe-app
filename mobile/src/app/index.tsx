@@ -1,10 +1,11 @@
 import { Link } from "expo-router";
-import { useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { FlatList, Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppBook, AppBooks, AppSearchResults } from "@/lib/app-api-types";
 import { RecipeRow } from "~/components/recipe-row";
 import { Cover, OfflineNote, Placeholder, SearchField } from "~/components/ui";
+import { useOnGoHome } from "~/lib/go-home";
 import { useApi } from "~/lib/use-api";
 import { useDebounced } from "~/lib/use-debounced";
 import { serif, useColors } from "~/theme";
@@ -13,6 +14,12 @@ export default function Books() {
   const c = useColors();
   const [text, setText] = useState("");
   const query = useDebounced(text.trim());
+  useOnGoHome(
+    useCallback(() => {
+      setText("");
+      Keyboard.dismiss();
+    }, []),
+  );
 
   return (
     <View style={{ flex: 1 }}>
