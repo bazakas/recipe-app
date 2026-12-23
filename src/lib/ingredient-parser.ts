@@ -29,6 +29,17 @@ export type ParsedIngredient = {
    * [120 gram]. These take priority over the weight chart.
    */
   alternates: Measure[];
+  /**
+   * A different ingredient that can be used instead, with its own amount:
+   * "1 can evaporated milk (or 1.5 cups whole milk)".
+   */
+  substitute: Substitute<ParsedIngredient> | null;
+};
+
+export type Substitute<T> = {
+  lead: string; // "or", "or about"
+  parenthesized: boolean;
+  ingredient: T;
 };
 
 // A number token: "1 1/2" or "1 and 1/2" (mixed), "1/2" (fraction), or
@@ -58,7 +69,7 @@ const NEXT_MEASURE_RE = new RegExp(
   "i",
 );
 // "flour, 120g" / "flour - 120g" at the end of the line.
-const LAST_MEASURE_RE = new RegExp(`\\s*(?:[/|=,–—-]\\s*|\\s)${APPROX}${MEASURE}$`, "i");
+const LAST_MEASURE_RE = new RegExp(`\\s*(?:[/|=,–—-]\\s*|\\sor\\s+|\\s)${APPROX}${MEASURE}$`, "i");
 // "plus 2 tablespoons flour" right after the first amount.
 const NEXT_PLUS_RE = new RegExp(`^(?:plus|and|\\+|&)\\s*${MEASURE}\\s*`, "i");
 // "flour, plus 2 tablespoons" at the end of the line.
@@ -168,6 +179,31 @@ function takeTrailingEquivalents(text: string, primary: Measure): [Measure[], st
   return [found, rest.trim()];
 }
 
+const SUBSTITUTE_LEAD = "(or(?:\\s+(?:about|approximately|use))?)\\s+";
+const PAREN_SUBSTITUTE_RE = new RegExp(`\\s*[([]${SUBSTITUTE_LEAD}(\\d[^)\\]]*)[)\\]]`, "i");
+const TAIL_SUBSTITUTE_RE = new RegExp(`(?<=\\w[)\\]]?),?\\s+${SUBSTITUTE_LEAD}(\\d.*)$`, "i");
+const CONTAINER_RE = /^(?:cans?|jars?|tins?|packages?|pkgs?|packets?|bags?|box(?:es)?|cartons?|bottles?|containers?|blocks?)\b/i;
+
+/** Take a substitute out of the line: "milk (or 1 cup cream)". */
+function takeSubstitute(text: string): [ParsedIngredient["substitute"], string] {
+  const paren = text.match(PAREN_SUBSTITUTE_RE);
+  const m = paren ?? text.match(TAIL_SUBSTITUTE_RE);
+  if (!m) return [null, text];
+
+  const ingredient = parseIngredient(m[2]);
+  const { unit, name, note } = ingredient;
+  // Without a unit it could be a size ("or 9-inch pan"), and "or 14 oz can" is
+  // one can however much the recipe is scaled. A bare "flour or 250 g" is the
+  // same flour, not a substitute.
+  if (!unit || (name && CONTAINER_RE.test(name)) || (!name && !paren)) return [null, text];
+  // Another amount in the text wouldn't scale with this one, so leave it all as
+  // written ("2% milk" is fine).
+  if (/\d(?![\d.]*\s*%)/.test(`${name ?? ""} ${note ?? ""}`)) return [null, text];
+
+  const rest = text.slice(0, m.index) + text.slice(m.index! + m[0].length);
+  return [{ lead: m[1], parenthesized: Boolean(paren), ingredient }, rest];
+}
+
 function scaleMeasure(m: Measure, by: number): Measure {
   return {
     ...m,
@@ -206,6 +242,7 @@ export function parseIngredient(rawInput: string): ParsedIngredient {
     note: null,
     plus: [],
     alternates: [],
+    substitute: null,
   };
   if (!raw) return result;
 
@@ -253,6 +290,8 @@ export function parseIngredient(rawInput: string): ParsedIngredient {
       rest = rest.slice(next[0].length);
     }
 
+    [result.substitute, rest] = takeSubstitute(rest);
+
     const tailPlus = rest.match(LAST_PLUS_RE);
     const tailMeasure = tailPlus && toMeasure(tailPlus);
     let beforeTail = result.plus.length;
@@ -280,6 +319,10 @@ export function parseIngredient(rawInput: string): ParsedIngredient {
       const totalBase = parts.reduce((sum, m) => sum + baseAmount(m), 0);
       result.alternates = stated.map((m) => scaleMeasure(m, totalBase / coveredBase));
     }
+  }
+
+  if (result.quantity != null && result.unit == null) {
+    [result.substitute, rest] = takeSubstitute(rest);
   }
 
   // 4) Remainder is the name; split a trailing note on the first comma.

@@ -1,13 +1,25 @@
 import { describe, it, expect } from "vitest";
-import { formatAmount, needsWeight, type UnitMode } from "@/lib/ingredient-display";
-import { parseIngredient } from "@/lib/ingredient-parser";
+import {
+  formatAmount,
+  formatSubstitute,
+  needsWeight,
+  type DisplayIngredient,
+  type UnitMode,
+} from "@/lib/ingredient-display";
+import { parseIngredient, type ParsedIngredient } from "@/lib/ingredient-parser";
 
-function ingredient(raw: string, gramsPerCup: number | null) {
+function attach(p: ParsedIngredient, gramsPerCup: number | null): DisplayIngredient {
   return {
-    ...parseIngredient(raw),
+    ...p,
     conversion: { gramsPerCup, matchedName: null, matchSource: null, matchScore: null },
+    substitute: p.substitute && {
+      ...p.substitute,
+      ingredient: attach(p.substitute.ingredient, gramsPerCup),
+    },
   };
 }
+const ingredient = (raw: string, gramsPerCup: number | null) =>
+  attach(parseIngredient(raw), gramsPerCup);
 const show = (raw: string, mode: UnitMode, factor = 1, gpc: number | null = 120) =>
   formatAmount(ingredient(raw, gpc), factor, mode);
 
@@ -46,5 +58,26 @@ describe("needsWeight", () => {
   it("doesn't ask for a weight the recipe already gives", () => {
     expect(needsWeight(ingredient("1 cup (240g) broth", null), "grams")).toBe(false);
     expect(needsWeight(ingredient("1 cup broth", null), "grams")).toBe(true);
+  });
+});
+
+describe("formatSubstitute", () => {
+  const sub = (raw: string, mode: UnitMode, factor = 1) =>
+    formatSubstitute(ingredient(raw, 227), factor, mode);
+  const MILK = "1 12 oz can of evaporated milk (or 1.5 cups whole milk)";
+
+  it("converts the substitute's amount", () => {
+    expect(sub(MILK, "grams")).toBe("(or 341 g whole milk)");
+    expect(sub(MILK, "volume")).toBe("(or 1 ½ cups whole milk)");
+  });
+  it("scales the substitute's amount", () => {
+    expect(sub(MILK, "grams", 2)).toBe("(or 681 g whole milk)");
+    expect(sub(MILK, "volume", 2)).toBe("(or 3 cups whole milk)");
+  });
+  it("works without parentheses", () => {
+    expect(sub("1 cup sour cream or 1 cup yogurt", "grams")).toBe("or 227 g yogurt");
+  });
+  it("returns null when there's no substitute", () => {
+    expect(sub("1 cup milk", "grams")).toBeNull();
   });
 });

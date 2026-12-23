@@ -1,5 +1,5 @@
 import { computeCups, computeGrams, roundGrams } from "@/lib/convert";
-import type { Measure, ParsedIngredient } from "@/lib/ingredient-parser";
+import type { Measure, ParsedIngredient, Substitute } from "@/lib/ingredient-parser";
 import { formatQuantity } from "@/lib/quantity";
 import type { IngredientConversion } from "@/lib/recipe-conversion";
 import { resolveSpecialMeasure } from "@/lib/special-measures";
@@ -11,8 +11,11 @@ export type UnitMode = "grams" | "volume";
 
 export type DisplayIngredient = Pick<
   ParsedIngredient,
-  "raw" | "quantity" | "quantityMax" | "unit" | "name" | "plus" | "alternates"
-> & { conversion: IngredientConversion };
+  "raw" | "quantity" | "quantityMax" | "unit" | "name" | "note" | "plus" | "alternates"
+> & {
+  conversion: IngredientConversion;
+  substitute: Substitute<DisplayIngredient> | null;
+};
 
 type Amount = { quantity: number; quantityMax: number | null };
 
@@ -131,4 +134,23 @@ export function needsWeight(ing: DisplayIngredient, mode: UnitMode): boolean {
   const kind = unitKind(eff.unit);
   if (mode === "grams") return kind === "volume" && !statedMeasure(ing, "weight");
   return kind === "weight" && !statedMeasure(ing, "volume");
+}
+
+/** The substitute as text in the chosen units: "(or 341 g whole milk)". */
+export function formatSubstitute(
+  ing: DisplayIngredient,
+  factor: number,
+  mode: UnitMode,
+): string | null {
+  if (!ing.substitute) return null;
+  const { lead, parenthesized, ingredient } = ing.substitute;
+  const text = [
+    lead,
+    formatAmount(ingredient, factor, mode),
+    ingredient.note ? `${ingredient.name ?? ""}, ${ingredient.note}` : ingredient.name,
+    formatSubstitute(ingredient, factor, mode),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return parenthesized ? `(${text})` : text;
 }
