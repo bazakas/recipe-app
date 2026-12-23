@@ -15,6 +15,9 @@ weight chart.
   `member` today (a read-only `viewer` role can be added with no migration).
 - **Scaling** — pick a multiplier (½× … 3×) or step servings up/down; all
   amounts recompute live and render as clean fractions (¾, 1 ½).
+- **Amounts under each step** — every step lists how much of each ingredient it
+  uses, following the scale and unit buttons. Anything the wording leaves unclear
+  is left out rather than guessed.
 - **Grams conversion** — toggle grams and volume amounts are replaced by weights,
   matched to the King Arthur chart by ingredient name. Times/temperatures are
   never scaled.

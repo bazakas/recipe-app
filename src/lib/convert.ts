@@ -14,7 +14,7 @@ export type WeightSource = {
 // Words that don't change what an ingredient weighs enough to matter, so they're
 // ignored when matching names. Forms that do matter (dried, cooked, powdered…)
 // are deliberately not here; see FORMS.
-const NOISE = new Set(
+export const NOISE = new Set(
   (
     "a an and of the to taste optional divided packed firmly loosely lightly sifted " +
     "unsifted finely freshly roughly coarsely thinly fine coarse fresh large small " +
@@ -130,7 +130,7 @@ const TABLE_SALT = "Salt (table)";
 const DIAMOND_KOSHER_SALT = "Salt (Kosher, Diamond Crystal)";
 const MORTON_KOSHER_SALT = "Salt (Kosher, Morton's)";
 
-function singular(word: string): string {
+export function singular(word: string): string {
   if (/ies$/.test(word) && word.length > 4) return word.slice(0, -3) + "y";
   if (/oes$/.test(word)) return word.slice(0, -2);
   if (/[^su]s$/.test(word)) return word.slice(0, -1);

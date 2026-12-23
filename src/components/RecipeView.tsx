@@ -12,6 +12,7 @@ import {
   type DisplayIngredient,
   type UnitMode,
 } from "@/lib/ingredient-display";
+import { formatStepIngredient, matchStepIngredients } from "@/lib/step-ingredients";
 import { deleteRecipe, addCustomWeight } from "@/lib/actions";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
@@ -45,6 +46,10 @@ const UNIT_MODES: { value: UnitMode; label: string }[] = [
 export function RecipeView({ recipe }: { recipe: Recipe }) {
   const router = useRouter();
   const nativeMode = useMemo(() => detectMode(recipe.ingredients), [recipe.ingredients]);
+  const stepIngredients = useMemo(
+    () => matchStepIngredients(recipe.instructions, recipe.ingredients),
+    [recipe.instructions, recipe.ingredients],
+  );
   const [factor, setFactor] = useState(1);
   const [scaleText, setScaleText] = useState("1");
   const [unitMode, setUnitMode] = useState<UnitMode>(nativeMode);
@@ -257,7 +262,21 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
               {recipe.instructions.map((step, i) => (
                 <li key={i} className="flex gap-3" style={{ breakInside: "avoid" }}>
                   <span className="font-title text-lg font-semibold text-hot tnum">{i + 1}.</span>
-                  <p className="font-serif text-[15px] leading-relaxed">{step}</p>
+                  <div className="min-w-0">
+                    <p className="font-serif text-[15px] leading-relaxed">{step}</p>
+                    {stepIngredients[i].length > 0 && (
+                      <ul
+                        aria-label={`Amounts for step ${i + 1}`}
+                        className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 border-l-2 border-line pl-3 text-sm text-muted"
+                      >
+                        {stepIngredients[i].map((s, j) => (
+                          <li key={j}>
+                            {formatStepIngredient(s, recipe.ingredients, factor, unitMode)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </li>
               ))}
             </ol>
