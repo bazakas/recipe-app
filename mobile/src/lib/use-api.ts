@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { ApiError, errorMessage, request } from "~/lib/api";
 import { dropCache, readCache, writeCache } from "~/lib/cache";
@@ -7,8 +7,9 @@ import { useSession } from "~/lib/session";
 type State<T> = { path: string; data: T | null; error: string | null; offline: boolean };
 
 /**
- * Loads a page from the site each time its screen is shown. The saved copy
- * appears first, and stays if the site can't be reached.
+ * Loads a page from the site when its screen opens, and again each time the
+ * person comes back to it. The saved copy appears first, and stays if the site
+ * can't be reached.
  */
 export function useApi<T>(path: string) {
   const { session, signOut } = useSession();
@@ -16,6 +17,10 @@ export function useApi<T>(path: string) {
   const [state, setState] = useState<State<T>>({ path, data: null, error: null, offline: false });
   const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(0);
+  const opening = useRef(false);
+  const ignoreLoads = useCallback(() => {
+    latest.current++;
+  }, []);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -51,12 +56,19 @@ export function useApi<T>(path: string) {
     }
   }, [path, token, signOut]);
 
+  // Don't rely on the focus event for the first load: right after signing in,
+  // the first screen can open without getting one.
+  useEffect(() => {
+    opening.current = true;
+    load().finally(() => {
+      opening.current = false;
+    });
+    return ignoreLoads;
+  }, [load, ignoreLoads]);
+
   useFocusEffect(
     useCallback(() => {
-      load();
-      return () => {
-        latest.current++;
-      };
+      if (!opening.current) load();
     }, [load]),
   );
 
