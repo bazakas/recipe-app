@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useState } from "react";
-import { signIn } from "next-auth/react";
+import { Suspense, useEffect, useState } from "react";
+import { getProviders, signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
@@ -18,11 +18,33 @@ export default function LoginPage() {
 
 function LoginForm() {
   const router = useRouter();
-  const returnTo = returnPath(useSearchParams().get("callbackUrl"));
+  const params = useSearchParams();
+  const returnTo = returnPath(params.get("callbackUrl"));
+  // The phone app's Google button links here with ?provider=google.
+  const [openingGoogle, setOpeningGoogle] = useState(params.get("provider") === "google");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (!openingGoogle) return;
+    let active = true;
+    getProviders()
+      .catch(() => null)
+      .then((providers) => {
+        if (!active) return;
+        if (providers?.google) {
+          // Always ask which account, rather than reuse the browser's last one.
+          signIn("google", { redirectTo: returnTo }, { prompt: "select_account" });
+        } else {
+          setOpeningGoogle(false); // show the form instead
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [openingGoogle, returnTo]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,6 +62,20 @@ function LoginForm() {
     }
     router.push(returnTo);
     router.refresh();
+  }
+
+  if (openingGoogle) {
+    return (
+      <AuthShell title="Sign in with Google" subtitle="Taking you to Google…">
+        <button
+          type="button"
+          onClick={() => setOpeningGoogle(false)}
+          className="w-full text-sm text-muted hover:text-ink"
+        >
+          Sign in another way
+        </button>
+      </AuthShell>
+    );
   }
 
   return (

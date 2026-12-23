@@ -1,4 +1,4 @@
-import { Image } from "expo-image";
+import { Image, type ImageSource } from "expo-image";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -17,12 +17,14 @@ import { serif, useColors } from "~/theme";
 export function Button({
   title,
   kind = "primary",
+  icon,
   pending = false,
   disabled,
   ...props
 }: Omit<PressableProps, "style" | "children"> & {
   title: string;
   kind?: "primary" | "secondary";
+  icon?: ImageSource | number;
   pending?: boolean;
 }) {
   const c = useColors();
@@ -43,7 +45,11 @@ export function Button({
       ]}
       {...props}
     >
-      {pending && <ActivityIndicator color={primary ? c.accentFg : c.ink} />}
+      {pending ? (
+        <ActivityIndicator color={primary ? c.accentFg : c.ink} />
+      ) : (
+        icon && <Image source={icon} style={styles.buttonIcon} accessible={false} />
+      )}
       <Text style={[styles.buttonText, { color: primary ? c.accentFg : c.ink }]}>{title}</Text>
     </Pressable>
   );
@@ -170,6 +176,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  buttonIcon: { width: 18, height: 18 },
   buttonText: { fontSize: 16, fontWeight: "600" },
   input: { minHeight: 46, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
   label: { fontSize: 11, fontWeight: "700", letterSpacing: 1.3, textTransform: "uppercase" },
