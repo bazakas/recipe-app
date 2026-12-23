@@ -10,7 +10,8 @@ export type IngredientConversion = {
 
 /**
  * For each ingredient name, find the best grams-per-cup value, preferring the
- * user's custom weights over the King Arthur chart. Returned in the same order
+ * user's custom weights over the King Arthur chart unless the chart has a more
+ * specific entry (a custom "sugar" shouldn't apply to "brown sugar"). Returned in the same order
  * as `names`. Conversion math (scaling + volume->grams) happens client-side so
  * it stays instant as the user adjusts scale.
  */
@@ -21,6 +22,7 @@ export async function annotateIngredientWeights(
   const [chart, custom] = await Promise.all([
     prisma.weightChart.findMany({
       select: { name: true, gramsPerCup: true },
+      orderBy: { name: "asc" }, // ties go to the first, so keep it stable
     }),
     prisma.customWeight.findMany({
       where: { userId },
@@ -31,6 +33,7 @@ export async function annotateIngredientWeights(
   const chartMatcher = buildWeightMatcher(chart as WeightSource[]);
   const customMatcher = buildWeightMatcher(
     custom.map((c) => ({ name: c.name, gramsPerCup: c.gramsPerCup })),
+    { custom: true },
   );
 
   return names.map((name) => {
@@ -38,7 +41,8 @@ export async function annotateIngredientWeights(
       return { gramsPerCup: null, matchedName: null, matchSource: null, matchScore: null };
     }
     const customMatch = customMatcher(name);
-    if (customMatch) {
+    const chartMatch = chartMatcher(name);
+    if (customMatch && customMatch.specificity >= (chartMatch?.specificity ?? 0)) {
       return {
         gramsPerCup: customMatch.source.gramsPerCup,
         matchedName: customMatch.source.name,
@@ -46,7 +50,6 @@ export async function annotateIngredientWeights(
         matchScore: customMatch.score,
       };
     }
-    const chartMatch = chartMatcher(name);
     if (chartMatch) {
       return {
         gramsPerCup: chartMatch.source.gramsPerCup,

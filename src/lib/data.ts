@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireUserId, getBookRole, type Role } from "@/lib/authz";
 import { annotateIngredientWeights } from "@/lib/recipe-conversion";
-import type { CanonicalUnit } from "@/lib/units";
+import { parseIngredient } from "@/lib/ingredient-parser";
 
 /** All books the current user belongs to, with their role and recipe counts. */
 export async function getUserBooks() {
@@ -91,20 +91,19 @@ export async function getRecipeForUser(recipeId: string) {
   const role = await getBookRole(userId, recipe.bookId);
   if (!role) return null;
 
+  // Parse from the original text rather than the stored columns, so recipes
+  // saved before a parser improvement benefit from it too.
+  const parsed = recipe.ingredients.map((i) => parseIngredient(i.raw));
   const conversions = await annotateIngredientWeights(
     userId,
-    recipe.ingredients.map((i) => i.name),
+    // The note can say which kind it is: "salt, kosher", "almonds, sliced".
+    parsed.map((p) => (p.name && p.note ? `${p.name}, ${p.note}` : p.name)),
   );
 
   const ingredients = recipe.ingredients.map((ing, i) => ({
     id: ing.id,
     order: ing.order,
-    raw: ing.raw,
-    quantity: ing.quantity,
-    quantityMax: ing.quantityMax,
-    unit: ing.unit as CanonicalUnit | null,
-    name: ing.name,
-    note: ing.note,
+    ...parsed[i],
     conversion: conversions[i],
   }));
 

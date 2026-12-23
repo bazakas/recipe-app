@@ -116,3 +116,66 @@ describe("parseIngredient", () => {
     expect(parseIngredient(raw).raw).toBe(raw);
   });
 });
+
+describe("parseIngredient: added amounts", () => {
+  it.each([
+    "1 cup plus 2 tablespoons flour",
+    "1 cup + 2 tbsp flour",
+    "1 cup and 2 tablespoons flour",
+    "1 cup flour, plus 2 tablespoons",
+  ])("reads %s", (raw) => {
+    expect(parseIngredient(raw)).toMatchObject({
+      quantity: 1,
+      unit: "cup",
+      plus: [{ quantity: 2, quantityMax: null, unit: "tablespoon" }],
+      name: "flour",
+    });
+  });
+
+  it("leaves extras for dusting in the note", () => {
+    expect(parseIngredient("1 cup flour, plus more for dusting")).toMatchObject({
+      plus: [],
+      note: "plus more for dusting",
+    });
+  });
+});
+
+describe("parseIngredient: the recipe's own equivalents", () => {
+  const equivalents = (raw: string) =>
+    parseIngredient(raw).alternates.map((m) => [m.quantity, m.unit]);
+
+  it.each([
+    ["1 cup (125g) flour", [[125, "gram"]]],
+    ["1 cup / 125 g flour", [[125, "gram"]]],
+    ["1 cup flour (about 125 grams)", [[125, "gram"]]],
+    ["1 cup flour, 125 g", [[125, "gram"]]],
+    ["125g (1 cup) flour", [[1, "cup"]]],
+    ["1 cup (4 1/2 oz/125 g) flour", [[4.5, "ounce"], [125, "gram"]]],
+    ["8 cups (1,000 g) flour", [[1000, "gram"]]],
+  ])("reads %s", (raw, expected) => {
+    expect(equivalents(raw)).toEqual(expected);
+    expect(parseIngredient(raw).name).toBe("flour");
+  });
+
+  it("keeps other words from the parenthetical out of the way of the amount", () => {
+    expect(parseIngredient("2 cups flour (250 g), sifted")).toMatchObject({
+      name: "flour",
+      note: "sifted",
+    });
+  });
+
+  it("covers the whole amount when only one part has an equivalent", () => {
+    expect(equivalents("1 cup (120g) plus 2 tablespoons flour")).toEqual([[135, "gram"]]);
+    expect(equivalents("1 cup plus 2 tablespoons (140g) flour")).toEqual([[140, "gram"]]);
+  });
+
+  it("ignores item sizes, extras, and impossible weights", () => {
+    expect(equivalents("4 chicken breasts (6 oz each)")).toEqual([]);
+    expect(equivalents("1 cup flour (plus 30g for dusting)")).toEqual([]);
+    expect(equivalents("1 teaspoon salt (500 g)")).toEqual([]);
+  });
+
+  it("keeps the size of a counted item", () => {
+    expect(parseIngredient("1 (14.5 oz) can tomatoes").name).toBe("(14.5 oz) can tomatoes");
+  });
+});

@@ -4,28 +4,17 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatQuantity } from "@/lib/quantity";
-import { unitLabel, unitKind, type CanonicalUnit } from "@/lib/units";
-import { computeGrams, computeCups, roundGrams } from "@/lib/convert";
-import { resolveSpecialMeasure } from "@/lib/special-measures";
+import {
+  detectMode,
+  formatAmount,
+  needsWeight,
+  type DisplayIngredient,
+  type UnitMode,
+} from "@/lib/ingredient-display";
 import { deleteRecipe, addCustomWeight } from "@/lib/actions";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
-type Conversion = {
-  gramsPerCup: number | null;
-  matchedName: string | null;
-  matchSource: "custom" | "chart" | null;
-  matchScore: number | null;
-};
-type Ingredient = {
-  id: string;
-  raw: string;
-  quantity: number | null;
-  quantityMax: number | null;
-  unit: CanonicalUnit | null;
-  name: string | null;
-  note: string | null;
-  conversion: Conversion;
-};
+type Ingredient = DisplayIngredient & { id: string; note: string | null };
 type Recipe = {
   id: string;
   title: string;
@@ -46,45 +35,11 @@ type Recipe = {
   ingredients: Ingredient[];
 };
 
-type UnitMode = "grams" | "volume";
-
 const PRESETS = [0.5, 1, 1.5, 2, 3];
 const UNIT_MODES: { value: UnitMode; label: string }[] = [
   { value: "grams", label: "Grams" },
   { value: "volume", label: "Volume" },
 ];
-
-/** Effective measure for an ingredient, applying special-case units. */
-function effectiveMeasure(ing: Ingredient) {
-  const gpc = ing.conversion.gramsPerCup;
-  if (ing.quantity == null) {
-    return { quantity: null, quantityMax: null, unit: ing.unit, gpc };
-  }
-  const special = resolveSpecialMeasure(ing.raw ?? ing.name ?? "", ing.quantity, ing.unit);
-  if (!special) {
-    return { quantity: ing.quantity, quantityMax: ing.quantityMax, unit: ing.unit, gpc };
-  }
-  const mult = special.quantity / ing.quantity;
-  return {
-    quantity: special.quantity,
-    quantityMax: ing.quantityMax != null ? ing.quantityMax * mult : null,
-    unit: special.unit,
-    gpc: special.gramsPerCupOverride ?? gpc,
-  };
-}
-
-/** Guess whether a recipe is written in weight or volume, for the default mode. */
-function detectMode(ingredients: Ingredient[]): UnitMode {
-  let volume = 0;
-  let weight = 0;
-  for (const ing of ingredients) {
-    const { unit } = effectiveMeasure(ing);
-    if (!unit) continue;
-    if (unitKind(unit) === "weight") weight++;
-    else if (unitKind(unit) === "volume") volume++;
-  }
-  return weight > volume ? "grams" : "volume";
-}
 
 export function RecipeView({ recipe }: { recipe: Recipe }) {
   const router = useRouter();
@@ -99,7 +54,7 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
 
   function applyPreset(p: number) {
     setFactor(p);
-    setScaleText(formatQuantity(p));
+    setScaleText(String(p)); // a number input can't hold "½"
   }
   function onScaleTextChange(text: string) {
     setScaleText(text);
@@ -333,23 +288,16 @@ function IngredientRow({
   const router = useRouter();
   const [adding, setAdding] = useState(false);
 
-  const display = useMemo(
-    () => renderAmount(ing, factor, unitMode),
+  const amount = useMemo(
+    () => formatAmount(ing, factor, unitMode),
     [ing, factor, unitMode],
   );
-
-  const eff = effectiveMeasure(ing);
-  const kind = eff.unit ? unitKind(eff.unit) : null;
-  const showSetWeight =
-    eff.quantity != null &&
-    eff.gpc == null &&
-    ((unitMode === "grams" && kind === "volume") ||
-      (unitMode === "volume" && kind === "weight"));
+  const showSetWeight = needsWeight(ing, unitMode);
 
   return (
     <li className="grid grid-cols-[7rem_1fr] items-baseline gap-3 border-b border-line py-2.5 last:border-b-0">
       <span className="tnum font-mono text-sm font-semibold text-accent">
-        {display.amount || <span className="text-muted">—</span>}
+        {amount || <span className="text-muted">—</span>}
       </span>
       <span className="text-[15px]">
         {ing.name ?? ing.raw}
@@ -375,52 +323,6 @@ function IngredientRow({
       </span>
     </li>
   );
-}
-
-function renderAmount(
-  ing: Ingredient,
-  factor: number,
-  unitMode: UnitMode,
-): { amount: string | null } {
-  const eff = effectiveMeasure(ing);
-  if (eff.quantity == null) return { amount: null };
-
-  const scaled = eff.quantity * factor;
-  const scaledMax = eff.quantityMax != null ? eff.quantityMax * factor : null;
-  const { unit, gpc } = eff;
-  const kind = unit ? unitKind(unit) : null;
-
-  if (unitMode === "grams") {
-    const g = computeGrams(scaled, unit, gpc);
-    if (g != null) {
-      const gMax = scaledMax != null ? computeGrams(scaledMax, unit, gpc) : null;
-      return {
-        amount:
-          gMax != null ? `${roundGrams(g)}–${roundGrams(gMax)} g` : `${roundGrams(g)} g`,
-      };
-    }
-    // not convertible — fall through to as-written
-  } else if (unitMode === "volume" && kind === "weight") {
-    // Only weight ingredients are converted to volume; existing volumes stay in
-    // their (more readable) written units.
-    const c = computeCups(scaled, unit, gpc);
-    if (c != null) {
-      const cMax = scaledMax != null ? computeCups(scaledMax, unit, gpc) : null;
-      const label = unitLabel("cup", c);
-      return {
-        amount:
-          cMax != null
-            ? `${formatQuantity(c)}–${formatQuantity(cMax)} ${label}`
-            : `${formatQuantity(c)} ${label}`,
-      };
-    }
-    // not convertible — fall through to as-written
-  }
-
-  const amtStr =
-    formatQuantity(scaled) + (scaledMax != null ? `–${formatQuantity(scaledMax)}` : "");
-  const lbl = unit ? " " + unitLabel(unit, scaled) : "";
-  return { amount: amtStr + lbl };
 }
 
 function SetWeightForm({

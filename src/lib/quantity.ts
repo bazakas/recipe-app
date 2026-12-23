@@ -64,7 +64,8 @@ export function parseNumericAmount(raw: string): number | null {
   if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
   const frac = s.match(/^(\d+)\/(\d+)$/);
   if (frac) return Number(frac[1]) / Number(frac[2]);
-  const num = Number(s);
+  // Drop thousands separators ("1,000") but not decimal commas ("1,5").
+  const num = Number(/^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, "") : s);
   return Number.isFinite(num) ? num : null;
 }
 
