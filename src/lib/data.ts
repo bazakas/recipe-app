@@ -96,7 +96,8 @@ export async function getRecipeForUser(recipeId: string) {
   const parsed = recipe.ingredients.map((i) => parseIngredient(i.raw));
   const conversions = await annotateIngredientWeights(
     userId,
-    parsed.map((p) => p.name),
+    // The note can say which kind it is: "salt, kosher", "almonds, sliced".
+    parsed.map((p) => (p.name && p.note ? `${p.name}, ${p.note}` : p.name)),
   );
 
   const ingredients = recipe.ingredients.map((ing, i) => ({

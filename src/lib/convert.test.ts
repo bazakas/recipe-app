@@ -62,8 +62,6 @@ describe("matching the real King Arthur chart", () => {
     ["flour", 120],
     ["white whole wheat flour", 113],
     ["cake flour", 120],
-    ["salt", 288],
-    ["kosher salt", 128],
     ["heavy whipping cream", 227],
     ["shredded cheddar cheese", 113],
     ["grated parmesan", 100],
@@ -90,6 +88,15 @@ describe("matching the real King Arthur chart", () => {
   ])("doesn't guess at %s", (name) => {
     expect(match(name)).toBeNull();
   });
+
+  it.each(["kosher salt", "coarse kosher salt", "Morton's kosher salt", "kosher sea salt", "salt, kosher"])(
+    "uses Diamond Crystal for %s",
+    (name) => expect(grams(name)).toBe(128),
+  );
+  it.each(["salt", "table salt", "fine sea salt", "flaky sea salt", "Morton salt", "coarse salt"])(
+    "uses regular salt for %s",
+    (name) => expect(grams(name)).toBe(288),
+  );
 
   it("doesn't depend on chart order", () => {
     const reversed = buildWeightMatcher([...chart].reverse());

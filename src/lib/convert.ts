@@ -49,10 +49,6 @@ const ALIASES: Record<string, string | null> = {
   "caster sugar": "Baker's Special Sugar (superfine sugar, castor sugar)",
   "castor sugar": "Baker's Special Sugar (superfine sugar, castor sugar)",
   "superfine sugar": "Baker's Special Sugar (superfine sugar, castor sugar)",
-  salt: "Salt (table)",
-  "kosher salt": "Salt (Kosher, Diamond Crystal)",
-  "flaky salt": null,
-  "flaky sea salt": null,
   milk: "Milk (fresh)",
   "evaporated milk": "Milk (evaporated)",
   "condensed milk": "Sweetened condensed milk",
@@ -123,6 +119,11 @@ const EXACT_ALIASES: Record<string, string> = {
   flour: "All-Purpose Flour",
   cream: "Cream (heavy cream, light cream, or half & half)",
 };
+
+// Kosher salt weighs less than half as much as table salt. Any kosher salt uses
+// Diamond Crystal, whatever the brand; every other salt uses table salt.
+const KOSHER_SALT = "Salt (Kosher, Diamond Crystal)";
+const REGULAR_SALT = "Salt (table)";
 
 function singular(word: string): string {
   if (/ies$/.test(word) && word.length > 4) return word.slice(0, -3) + "y";
@@ -213,6 +214,12 @@ export function buildWeightMatcher(
     if (!name.length) return null;
     const described = new Set(words(rawName));
     const nameForms = formsIn(name);
+
+    if (!custom && name[name.length - 1] === "salt") {
+      const target = described.has("kosher") ? KOSHER_SALT : REGULAR_SALT;
+      const source = usable.find((s) => s.name === target);
+      if (source) return { source, score: 1, specificity: described.has("kosher") ? 2 : 1 };
+    }
 
     let best: { candidate: Candidate; rank: number[] } | null = null;
     for (const c of candidates) {
