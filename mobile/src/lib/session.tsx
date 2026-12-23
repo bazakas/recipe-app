@@ -1,5 +1,5 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AppSession } from "@/lib/app-api-types";
+import type { AppSession, AppUser } from "@/lib/app-api-types";
 import { ApiError, request } from "~/lib/api";
 import { clearCache } from "~/lib/cache";
 import { tokenStore } from "~/lib/token-store";
@@ -9,6 +9,8 @@ type SessionContext = {
   session: AppSession | null | undefined;
   signIn: (session: AppSession) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Show changes to their profile without waiting for the next launch. */
+  updateUser: (changes: Partial<AppUser>) => Promise<void>;
 };
 
 const Context = createContext<SessionContext | null>(null);
@@ -45,6 +47,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     await Promise.all([tokenStore.clear(), clearCache()]);
   }, []);
 
+  const updateUser = useCallback(
+    async (changes: Partial<AppUser>) => {
+      if (session) await signIn({ ...session, user: { ...session.user, ...changes } });
+    },
+    [session, signIn],
+  );
+
   useEffect(() => {
     let mounted = true;
     // False once this is out of date, e.g. they signed out while it was loading.
@@ -67,6 +76,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, [signIn, signOut]);
 
-  const value = useMemo(() => ({ session, signIn, signOut }), [session, signIn, signOut]);
+  const value = useMemo(
+    () => ({ session, signIn, signOut, updateUser }),
+    [session, signIn, signOut, updateUser],
+  );
   return <Context value={value}>{children}</Context>;
 }

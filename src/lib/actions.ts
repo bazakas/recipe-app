@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { currentUserId, requireUserId, getBookRole, canEdit, canManage, type Role } from "@/lib/authz";
 import { promoteToOwner, removeFromBook } from "@/lib/membership";
 import { scrapeRecipe, RecipeParseError } from "@/lib/recipe-parser";
-import { createSignInCode, isChallenge } from "@/lib/app-session";
+import { appSignInUrl, isChallenge } from "@/lib/app-session";
 import { parseIngredient } from "@/lib/ingredient-parser";
 import { mergeTags, parseTags } from "@/lib/tags";
 import { deleteUnusedPhotos } from "@/lib/photo-store";
@@ -605,6 +605,5 @@ export async function approveAppSignIn(
 ): Promise<ActionResult<{ appUrl: string }>> {
   const userId = await requireUserId();
   if (!isChallenge(challenge)) return fail("Go back to the app and try signing in again.");
-  const code = await createSignInCode(userId, challenge);
-  return { ok: true, appUrl: `recipebox://signed-in?code=${encodeURIComponent(code)}` };
+  return { ok: true, appUrl: await appSignInUrl(userId, challenge) };
 }

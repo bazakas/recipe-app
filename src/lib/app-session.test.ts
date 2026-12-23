@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const users = new Map<string, { id: string; name: string; email: string; sessionVersion: number }>();
+const users = new Map<string, { id: string; name: string; email: string; image: string | null; sessionVersion: number }>();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     user: { findUnique: async ({ where }: { where: { id: string } }) => users.get(where.id) ?? null },
@@ -12,6 +12,7 @@ import {
   bearerToken,
   createSignInCode,
   isChallenge,
+  justSignedIn,
   startAppSession,
   userIdFromAppToken,
   userIdFromSignInCode,
@@ -24,13 +25,13 @@ beforeEach(() => {
   vi.stubEnv("AUTH_SECRET", "test-secret");
   vi.useRealTimers();
   users.clear();
-  users.set("u1", { id: "u1", name: "Sam", email: "sam@example.com", sessionVersion: 0 });
+  users.set("u1", { id: "u1", name: "Sam", email: "sam@example.com", image: null, sessionVersion: 0 });
 });
 
 describe("app sessions", () => {
   it("round-trips and doesn't reveal the session version", async () => {
     const session = await startAppSession("u1");
-    expect(session?.user).toEqual({ id: "u1", name: "Sam", email: "sam@example.com" });
+    expect(session?.user).toEqual({ id: "u1", name: "Sam", email: "sam@example.com", image: null });
     expect(await userIdFromAppToken(session!.token)).toBe("u1");
   });
 
@@ -75,4 +76,12 @@ it("recognizes challenges and bearer headers", () => {
   expect(bearerToken(new Headers({ authorization: "Bearer abc" }))).toBe("abc");
   expect(bearerToken(new Headers({ authorization: "Basic abc" }))).toBeNull();
   expect(bearerToken(new Headers())).toBeNull();
+});
+
+describe("justSignedIn", () => {
+  it("is true only for a minute after signing in", () => {
+    expect(justSignedIn(Date.now() - 5_000)).toBe(true);
+    expect(justSignedIn(Date.now() - 61_000)).toBe(false);
+    expect(justSignedIn(undefined)).toBe(false); // signed in before this was recorded
+  });
 });

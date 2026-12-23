@@ -1,16 +1,17 @@
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { AccountButton, headerRight, homeLink } from "~/components/header";
 import { SessionProvider, useSession } from "~/lib/session";
-import { serif, useColors } from "~/theme";
+import { loadThemeChoice, useThemeChoice } from "~/lib/theme-choice";
+import { useColors } from "~/theme";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   return (
     <SessionProvider>
-      <StatusBar style="auto" />
       <Screens />
     </SessionProvider>
   );
@@ -19,7 +20,13 @@ export default function RootLayout() {
 function Screens() {
   const c = useColors();
   const { session } = useSession();
-  const ready = session !== undefined;
+  const themeChoice = useThemeChoice();
+  const [themeLoaded, setThemeLoaded] = useState(false);
+  const ready = session !== undefined && themeLoaded;
+
+  useEffect(() => {
+    loadThemeChoice().finally(() => setThemeLoaded(true));
+  }, []);
 
   useEffect(() => {
     if (ready) SplashScreen.hide();
@@ -27,26 +34,34 @@ function Screens() {
 
   if (!ready) return null; // the splash screen is still up
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: c.bg },
-        headerTintColor: c.accent,
-        headerTitleStyle: { color: c.ink, fontFamily: serif },
-        headerShadowVisible: false,
-        headerBackButtonDisplayMode: "minimal",
-        contentStyle: { backgroundColor: c.bg },
-      }}
-    >
-      <Stack.Protected guard={session !== null}>
-        <Stack.Screen name="index" options={{ title: "My books" }} />
-        <Stack.Screen name="books/[bookId]" options={{ title: "" }} />
-        <Stack.Screen name="recipes/[recipeId]" options={{ title: "" }} />
-        <Stack.Screen name="add" options={{ title: "Add a recipe", presentation: "modal" }} />
-        <Stack.Screen name="account" options={{ title: "Account", presentation: "modal" }} />
-      </Stack.Protected>
-      <Stack.Protected guard={session === null}>
-        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <StatusBar
+        style={themeChoice === "system" ? "auto" : themeChoice === "dark" ? "light" : "dark"}
+      />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: c.bg },
+          headerTintColor: c.accent,
+          title: "", // the screens show their own headings
+          ...homeLink,
+          ...headerRight(<AccountButton />),
+          headerShadowVisible: false,
+          headerBackButtonDisplayMode: "minimal",
+          contentStyle: { backgroundColor: c.bg },
+        }}
+      >
+        <Stack.Protected guard={session !== null}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="books/[bookId]" />
+          <Stack.Screen name="recipes/[recipeId]" />
+          <Stack.Screen name="add" />
+          <Stack.Screen name="account" options={headerRight(null)} />
+          <Stack.Screen name="weights" options={headerRight(null)} />
+        </Stack.Protected>
+        <Stack.Protected guard={session === null}>
+          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
 }

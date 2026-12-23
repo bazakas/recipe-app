@@ -1,9 +1,8 @@
-import { Link, Stack, useRouter } from "expo-router";
+import { Link } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppBook, AppBooks, AppSearchResults } from "@/lib/app-api-types";
-import { HeaderButton } from "~/components/header-button";
 import { RecipeRow } from "~/components/recipe-row";
 import { Cover, OfflineNote, Placeholder, SearchField } from "~/components/ui";
 import { useApi } from "~/lib/use-api";
@@ -11,20 +10,16 @@ import { useDebounced } from "~/lib/use-debounced";
 import { serif, useColors } from "~/theme";
 
 export default function Books() {
-  const router = useRouter();
+  const c = useColors();
   const [text, setText] = useState("");
   const query = useDebounced(text.trim());
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <HeaderButton title="Account" onPress={() => router.push("/account")} />
-          ),
-        }}
-      />
       <View style={styles.search}>
+        <Text accessibilityRole="header" style={[styles.title, { color: c.ink }]}>
+          Your recipe books
+        </Text>
         <SearchField label="Search all recipes" value={text} onChangeText={setText} />
       </View>
       {text.trim() && query ? <Results query={query} /> : <BookList />}
@@ -103,7 +98,15 @@ function Results({ query }: { query: string }) {
 }
 
 const styles = StyleSheet.create({
-  search: { padding: 16, paddingTop: 4, width: "100%", maxWidth: 720, alignSelf: "center" },
+  search: {
+    padding: 16,
+    paddingTop: 4,
+    gap: 12,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
+  },
+  title: { fontFamily: serif, fontSize: 28, lineHeight: 34 },
   list: { paddingHorizontal: 16, gap: 14, width: "100%", maxWidth: 720, alignSelf: "center" },
   book: { borderWidth: 1, borderRadius: 16, overflow: "hidden" },
   cover: { height: 150 },

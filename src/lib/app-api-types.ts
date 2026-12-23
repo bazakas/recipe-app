@@ -9,7 +9,13 @@ import type { DisplayIngredient } from "@/lib/ingredient-display";
 
 export type AppRole = "owner" | "member" | "viewer";
 
-export type AppUser = { id: string; name: string | null; email: string };
+export type AppUser = {
+  id: string;
+  name: string | null;
+  email: string;
+  /** Missing from sessions saved by the first version of the app. */
+  image?: string | null;
+};
 export type AppSession = { token: string; user: AppUser };
 
 export type AppBook = {
@@ -65,6 +71,20 @@ export type AppRecipe = {
   role: AppRole;
   ingredients: (DisplayIngredient & { id: string })[];
 };
+
+export type AppAccount = {
+  name: string;
+  email: string;
+  /** "" when they have no picture. */
+  image: string;
+  /** False for people who have only signed in with Google. */
+  hasPassword: boolean;
+  /** Whether photos can be uploaded, or only linked to. */
+  canUpload: boolean;
+};
+
+export type AppWeight = { id: string; name: string; gramsPerCup: number };
+export type AppWeights = { weights: AppWeight[] };
 
 export type AppAddedRecipe = { recipeId: string };
 export type AppError = { error: string };

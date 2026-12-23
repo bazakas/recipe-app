@@ -1,4 +1,5 @@
 import { Platform, useColorScheme } from "react-native";
+import { useThemeChoice } from "~/lib/theme-choice";
 
 /** The website's colors (src/app/globals.css). */
 const light = {
@@ -30,7 +31,9 @@ const dark: typeof light = {
 export type Colors = typeof light;
 
 export function useColors(): Colors {
-  return useColorScheme() === "dark" ? dark : light;
+  const system = useColorScheme();
+  const choice = useThemeChoice();
+  return (choice === "system" ? system : choice) === "dark" ? dark : light;
 }
 
 export const serif = "Georgia";

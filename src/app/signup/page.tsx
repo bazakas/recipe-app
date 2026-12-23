@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
 import { GoogleButton } from "@/components/GoogleButton";
@@ -17,7 +17,6 @@ export default function SignupPage() {
 }
 
 function SignupForm() {
-  const router = useRouter();
   const returnTo = returnPath(useSearchParams().get("callbackUrl"));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -43,8 +42,8 @@ function SignupForm() {
     // Auto sign-in after successful signup.
     await signIn("credentials", { email, password, redirect: false });
     setPending(false);
-    router.push(returnTo);
-    router.refresh();
+    // A full page load, since the app's sign-in page redirects out of the browser.
+    window.location.assign(returnTo);
   }
 
   return (
